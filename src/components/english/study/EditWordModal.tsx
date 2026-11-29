@@ -664,6 +664,18 @@ export function EditWordModal({ open, word, onClose, onDelete, startInEditMode, 
             <div className="space-y-4">
               <WordSenseList senses={senses} allWords={allWords} onOpenWord={onOpenWord} />
               <RelatedWordChips relatedWords={relatedWordsText} allWords={allWords} onOpenWord={onOpenWord ?? (() => {})} />
+              {groups.some((g) => selectedGroupIds.has(g.id)) && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-xs text-muted-foreground">{t("Common.wordGroups")}</span>
+                  {groups
+                    .filter((g) => selectedGroupIds.has(g.id))
+                    .map((g) => (
+                      <span key={g.id} className="px-2 py-0.5 rounded-full text-xs bg-primary/10 text-primary">
+                        {g.name}
+                      </span>
+                    ))}
+                </div>
+              )}
               {word.sourceUrl && (
                 <p className="text-xs text-muted-foreground truncate">
                   {t("EditWord.sourceUrl")}:{" "}
