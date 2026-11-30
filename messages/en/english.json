@@ -277,6 +277,7 @@
             "queue": "Reading queue",
             "openTab": "Open the Listen tab",
             "stopAndClose": "Stop and close",
+            "minimize": "Minimize",
             "partSpelling": "Spelling",
             "leadIns": "Spoken transitions",
             "leadInsHint": "Say \"The English meaning is…\", \"For example…\" before each part; words with several meanings also get \"First meaning…\", \"Second meaning…\".",
