@@ -50,6 +50,13 @@ export const ensureEssayTables = once(async function ensureEssayTables() {
       PRIMARY KEY (user_id, category, group_id)
     )
   `;
+  await sql`
+    CREATE TABLE IF NOT EXISTS english_essay_group (
+      essay_id INT NOT NULL REFERENCES english_essay(id) ON DELETE CASCADE,
+      group_id INT NOT NULL REFERENCES english_word_groups(id) ON DELETE CASCADE,
+      PRIMARY KEY (essay_id, group_id)
+    )
+  `;
   const legacy = await sql`SELECT 1 FROM information_schema.columns WHERE table_name = 'english_essay' AND column_name = 'parts'`;
   if (legacy[0]) {
     const rows = await sql`
@@ -99,14 +106,33 @@ export async function listEssays(userId: number): Promise<EssaySummary[]> {
 export async function getEssay(userId: number, id: number): Promise<Essay | null> {
   const rows = await sql`SELECT * FROM english_essay WHERE id = ${id} AND user_id = ${userId}`;
   if (!rows[0]) return null;
-  const drafts = await sql`SELECT * FROM english_essay_draft WHERE essay_id = ${id} ORDER BY created_at ASC, id ASC`;
-  return { ...toSummary(rows[0]), drafts: drafts.map(toDraft) };
+  const [drafts, groups] = await Promise.all([
+    sql`SELECT * FROM english_essay_draft WHERE essay_id = ${id} ORDER BY created_at ASC, id ASC`,
+    sql`SELECT group_id FROM english_essay_group WHERE essay_id = ${id} ORDER BY group_id`,
+  ]);
+  return { ...toSummary(rows[0]), drafts: drafts.map(toDraft), groupIds: groups.map((g) => g.group_id as number) };
 }
 
 export async function createEssay(userId: number, title: string): Promise<Essay> {
   const rows = await sql`INSERT INTO english_essay (user_id, title) VALUES (${userId}, ${title}) RETURNING *`;
   const drafts = await sql`INSERT INTO english_essay_draft (essay_id) VALUES (${rows[0].id}) RETURNING *`;
-  return { ...toSummary(rows[0]), drafts: drafts.map(toDraft) };
+  return { ...toSummary(rows[0]), drafts: drafts.map(toDraft), groupIds: [] };
+}
+
+export async function setEssayGroups(userId: number, essayId: number, groupIds: number[]): Promise<number[]> {
+  await sql`
+    DELETE FROM english_essay_group
+    WHERE essay_id = ${essayId} AND EXISTS (SELECT 1 FROM english_essay WHERE id = ${essayId} AND user_id = ${userId})
+  `;
+  if (groupIds.length === 0) return [];
+  const rows = await sql`
+    INSERT INTO english_essay_group (essay_id, group_id)
+    SELECT e.id, g.id FROM english_essay e
+    JOIN english_word_groups g ON g.user_id = e.user_id AND g.id = ANY(${groupIds}::int[])
+    WHERE e.id = ${essayId} AND e.user_id = ${userId}
+    RETURNING group_id
+  `;
+  return rows.map((r) => r.group_id as number).sort((a, b) => a - b);
 }
 
 export async function updateEssay(
@@ -188,15 +214,18 @@ export async function setCategoryGroups(userId: number, category: EssayCategory,
   return rows.map((r) => r.group_id as number).sort((a, b) => a - b);
 }
 
-export async function listCategoryTerms(userId: number, categories: EssayCategory[]): Promise<string[]> {
-  if (categories.length === 0) return [];
+export async function listHighlightTerms(userId: number, categories: EssayCategory[], groupIds: number[]): Promise<string[]> {
+  if (categories.length === 0 && groupIds.length === 0) return [];
   const rows = await sql`
     SELECT DISTINCT w.word, w.alt_spelling, o.word AS origin_word, o.alt_spelling AS origin_alt
-    FROM english_essay_category_group cg
-    JOIN english_word_group_members m ON m.group_id = cg.group_id
+    FROM english_word_groups g
+    JOIN english_word_group_members m ON m.group_id = g.id
     JOIN english_words w ON w.id = m.word_id
     LEFT JOIN english_words o ON o.id = w.origin_word_id
-    WHERE cg.user_id = ${userId} AND cg.category = ANY(${categories}::text[])
+    WHERE g.user_id = ${userId} AND (
+      g.id = ANY(${groupIds}::int[])
+      OR g.id IN (SELECT group_id FROM english_essay_category_group WHERE user_id = ${userId} AND category = ANY(${categories}::text[]))
+    )
   `;
   const terms = new Set<string>();
   for (const r of rows) {

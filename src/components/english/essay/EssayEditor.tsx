@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useEditor, useEditorState, EditorContent, type Editor } from "@tiptap/react";
+import { Extension, useEditor, useEditorState, EditorContent, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import Underline from "@tiptap/extension-underline";
 import { Bold, Italic, Underline as UnderlineIcon, SpellCheck2, Check, X, Highlighter, Mic, Square } from "lucide-react";
@@ -47,6 +47,24 @@ function editorText(editor: Editor): string {
   return blocksToText(blocks);
 }
 
+const CutLine = Extension.create({
+  name: "cutLine",
+  addKeyboardShortcuts() {
+    return {
+      "Mod-x": ({ editor }) => {
+        const { selection, doc } = editor.state;
+        if (!selection.empty) return false;
+        const { $from } = selection;
+        navigator.clipboard?.writeText(`${$from.parent.textContent}\n`).catch(() => {});
+        const onlyBlock = $from.depth === 1 && doc.childCount === 1;
+        const from = onlyBlock ? $from.start() : $from.before();
+        const to = onlyBlock ? $from.end() : $from.after();
+        return editor.commands.deleteRange({ from, to });
+      },
+    };
+  },
+});
+
 function countWords(text: string): number {
   return text.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
 }
@@ -54,10 +72,10 @@ function countWords(text: string): number {
 interface EssayEditorProps {
   text: string;
   onChange: (text: string) => void;
-  highlightCategories: EssayCategory[];
+  highlight: { categories: EssayCategory[]; groupIds: number[] };
 }
 
-export function EssayEditor({ text, onChange, highlightCategories }: EssayEditorProps) {
+export function EssayEditor({ text, onChange, highlight }: EssayEditorProps) {
   const [highlightOn, setHighlightOn] = useState(false);
   const [missingIssues, setMissingIssues] = useState<EssaySpellIssue[]>([]);
   const [checkedNoIssues, setCheckedNoIssues] = useState(false);
@@ -67,7 +85,7 @@ export function EssayEditor({ text, onChange, highlightCategories }: EssayEditor
 
   const editor = useEditor({
     immediatelyRender: false,
-    extensions: [StarterKit, Underline, SpellSuggestions, GroupHighlight],
+    extensions: [StarterKit, Underline, SpellSuggestions, GroupHighlight, CutLine],
     content: textToHtml(text),
     onUpdate({ editor }) {
       onChange(editorText(editor));
@@ -103,8 +121,8 @@ export function EssayEditor({ text, onChange, highlightCategories }: EssayEditor
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editor]);
 
-  const highlightKey = highlightCategories.join();
-  const canHighlight = highlightCategories.length > 0;
+  const highlightKey = `${highlight.categories.join()}|${highlight.groupIds.join()}`;
+  const canHighlight = highlight.categories.length > 0 || highlight.groupIds.length > 0;
   const highlightActive = highlightOn && canHighlight;
 
   useEffect(() => {
@@ -119,7 +137,7 @@ export function EssayEditor({ text, onChange, highlightCategories }: EssayEditor
         const res = await fetch("/api/english/essay/highlight", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ categories: highlightCategories, text }),
+          body: JSON.stringify({ categories: highlight.categories, groupIds: highlight.groupIds, text }),
           signal: ctrl.signal,
         });
         if (!res.ok) return;
@@ -237,7 +255,7 @@ export function EssayEditor({ text, onChange, highlightCategories }: EssayEditor
                 </Button>
               </>
             )}
-            <span title={canHighlight ? undefined : "Chủ đề của bài chưa gắn word group nào"}>
+            <span title={canHighlight ? undefined : "Đề và chủ đề của bài chưa gắn word group nào"}>
               <Button
                 type="button"
                 variant={highlightActive ? "default" : "outline"}
