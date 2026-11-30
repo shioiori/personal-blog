@@ -2,6 +2,7 @@ import { Inter, Noto_Serif_SC } from "next/font/google";
 import { Header } from "../../components/header";
 import { Providers } from "@/src/context/providers";
 import { FloatingMusicBox } from "@/src/components/music/FloatingMusicBox";
+import { FloatingListenBox } from "@/src/components/english/listen/FloatingListenBox";
 import { Toaster } from "@/src/components/ui/Sonner";
 import { SplitScreen } from "@/src/components/split/SplitScreen";
 import { Language } from "@/src/components/enums";
@@ -27,7 +28,7 @@ export default async function RootLayout({
     <html lang={locale}>
       <body className={`${inter.className} ${notoSerifSC.variable}`}>
         <Providers locale={locale}>
-          <SplitScreen topOnly={<FloatingMusicBox />}>
+          <SplitScreen topOnly={<><FloatingMusicBox /><FloatingListenBox /></>}>
             <div className="min-h-screen bg-background px-0 sm:px-4 md:px-16">
               <Header />
               <div className="mx-auto flex items-center justify-center">

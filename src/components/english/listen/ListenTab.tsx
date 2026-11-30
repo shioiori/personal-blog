@@ -1,7 +1,7 @@
 "use client";
 
 import { memo, useEffect, useMemo, useRef, useState } from "react";
-import { useLocale, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import { Pause, Play, Repeat, Shuffle, SkipBack, SkipForward, AlertTriangle } from "lucide-react";
 import { Button } from "@/src/components/ui/Button";
 import { Checkbox } from "@/src/components/ui/Checkbox";
@@ -12,12 +12,11 @@ import type { EnglishGroup, EnglishWord } from "@/src/declaration/english";
 import { cn } from "@/src/utils/ui";
 import { sortWords, type SortDir, type SortField } from "../shared/wordFilter";
 import { FlashcardProgress } from "../shared/FlashcardCard";
-import { DEFAULT_LISTEN_SETTINGS, READ_PARTS, useListenSettings, type ListenSettings, type ReadPart, type ScopeMode } from "./listenSettings";
-import { useAutoReader, spellOut, type ActiveSegment } from "./useAutoReader";
-import { leadIns, type LeadLang } from "./leadPhrases";
+import { useListenPlayer } from "@/src/context/listenPlayer";
+import { DEFAULT_LISTEN_SETTINGS, READ_PARTS, type ListenSettings, type ReadPart, type ScopeMode } from "./listenSettings";
+import { spellOut, type ActiveSegment } from "./useAutoReader";
 import { WordChecklist } from "./WordChecklist";
-import { BROWSER_VOICE_PREFIX, ViVoiceSection, usePiperStore } from "./ViVoiceSection";
-import { isPiperVoice } from "./piperVoice";
+import { ViVoiceSection } from "./ViVoiceSection";
 import { pickVoice, speechSupported, waitForVoices } from "./speechEngine";
 
 const SCOPE_MODES: ScopeMode[] = ["groups", "groupWords", "words"];
@@ -63,7 +62,7 @@ function pickScope(words: EnglishWord[], s: ListenSettings): EnglishWord[] {
 export function ListenTab() {
   const t = useTranslations("English");
   const { words, groups, loaded } = useEnglishStudy();
-  const { settings, update } = useListenSettings();
+  const { settings, update, leadLang, piper, viPiper, reader, setQueueWords, setViewing } = useListenPlayer();
 
   // Only scope and order affect the queue — other settings (speed, pauses…) must not rebuild it.
   const { scopeMode, groupIds, gwGroupIds, gwExtraWordIds, wordIds, order } = settings;
@@ -71,13 +70,15 @@ export function ListenTab() {
     () => scopeWords(words, { ...DEFAULT_LISTEN_SETTINGS, scopeMode, groupIds, gwGroupIds, gwExtraWordIds, wordIds, order }),
     [words, scopeMode, groupIds, gwGroupIds, gwExtraWordIds, wordIds, order]
   );
-  const locale = useLocale();
-  const leadLang: LeadLang = settings.leadLang === "site" ? (locale.startsWith("vi") ? "vi" : "en") : settings.leadLang;
-  const leads = useMemo(() => leadIns(leadLang), [leadLang]);
-  const piper = usePiperStore();
-  const viPiper = isPiperVoice(settings.viVoice) && piper.stored.includes(settings.viVoice) ? settings.viVoice : null;
-  const viBrowserVoice = settings.viVoice.startsWith(BROWSER_VOICE_PREFIX) ? settings.viVoice.slice(BROWSER_VOICE_PREFIX.length) : null;
-  const reader = useAutoReader(queueWords, settings, leads, viPiper, viBrowserVoice);
+  useEffect(() => {
+    if (loaded) setQueueWords(queueWords);
+  }, [loaded, queueWords, setQueueWords]);
+
+  useEffect(() => {
+    setViewing(true);
+    return () => setViewing(false);
+  }, [setViewing]);
+
   const anyPart = READ_PARTS.some((p) => settings.parts[p]);
 
   const [viVoiceMissing, setViVoiceMissing] = useState(false);

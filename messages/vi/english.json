@@ -275,6 +275,8 @@
             "noViVoice": "Trình duyệt chưa có giọng đọc tiếng Việt nên phần tiếng Việt có thể bị đọc sai. Hãy tải giọng Piper ở mục \"Giọng tiếng Việt\" bên dưới.",
             "noSpeech": "Trình duyệt không hỗ trợ đọc văn bản.",
             "queue": "Danh sách đọc",
+            "openTab": "Mở tab Nghe",
+            "stopAndClose": "Dừng và đóng",
             "partSpelling": "Đánh vần",
             "leadIns": "Đọc câu chuyển tiếp",
             "leadInsHint": "Đọc \"Nghĩa tiếng Anh là…\", \"Ví dụ…\" trước mỗi phần; từ có nhiều nghĩa sẽ đọc thêm \"Nghĩa thứ nhất…\", \"Nghĩa thứ hai…\".",

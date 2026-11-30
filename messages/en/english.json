@@ -275,6 +275,8 @@
             "noViVoice": "This browser has no Vietnamese voice, so Vietnamese parts may be read incorrectly. Download the Piper voice under \"Vietnamese voice\" below.",
             "noSpeech": "This browser does not support text-to-speech.",
             "queue": "Reading queue",
+            "openTab": "Open the Listen tab",
+            "stopAndClose": "Stop and close",
             "partSpelling": "Spelling",
             "leadIns": "Spoken transitions",
             "leadInsHint": "Say \"The English meaning is…\", \"For example…\" before each part; words with several meanings also get \"First meaning…\", \"Second meaning…\".",
