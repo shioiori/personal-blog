@@ -17,7 +17,8 @@ export async function GET(req: NextRequest) {
     if (!word) return NextResponse.json({ exists: false });
     const mode = req.nextUrl.searchParams.get("otherUser") ?? "clone";
     const sourceUrl = req.nextUrl.searchParams.get("sourceUrl")?.trim() || null;
-    const match = await findWordByText(userId, word, getLemmaCandidates(word), mode !== "skip");
+    const alt = req.nextUrl.searchParams.get("alt")?.trim().toLowerCase();
+    const match = await findWordByText(userId, word, [...getLemmaCandidates(word), ...(alt ? [alt] : [])], mode !== "skip");
     if (!match) return NextResponse.json({ exists: false });
     if (match.userId === userId) {
       // Extension may be re-adding this word from a different page: group it

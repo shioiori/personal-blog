@@ -46,7 +46,7 @@ function buildRelatedExpandPrompt(word: string, partOfSpeech: string): string {
   const isPhraseInput = word.trim().includes(" ");
   const relatedStep = isPhraseInput
     ? `KHÔNG đề xuất bất kỳ từ liên đới nào — "${word}" đang xét ĐÃ LÀ một cụm từ/phrasal verb/idiom nhiều từ, nên bỏ qua hẳn bước này. Mục "related" trả về mảng rỗng.`
-    : `Đề xuất các từ CÙNG GỐC (word family) liên quan trực tiếp, mỗi loại tối đa 1 từ: "v" (động từ), "n" (danh từ), "adj" (tính từ), "phrase" (cụm động từ/cụm cố định thông dụng chứa từ gốc, viết ở dạng nguyên mẫu, không chia thì). Bỏ qua loại nào không có hoặc không đủ thông dụng. KHÔNG đề xuất lại chính từ đang xét. Các từ liên đới đề xuất PHẢI KHÁC NHAU — không được đề xuất cùng một từ cho hai loại từ khác nhau.`;
+    : `Đề xuất các từ CÙNG GỐC (word family) liên quan trực tiếp, mỗi loại tối đa 1 từ: "v" (động từ), "n" (danh từ), "adj" (tính từ), "phrase" (cụm động từ/cụm cố định thông dụng chứa từ gốc, viết ở dạng nguyên mẫu, không chia thì). Bỏ qua loại nào không có hoặc không đủ thông dụng. KHÔNG đề xuất lại chính từ đang xét. Các từ liên đới đề xuất PHẢI KHÁC NHAU — không được đề xuất cùng một từ cho hai loại từ khác nhau. Cách viết khác (Anh-Anh/Anh-Mỹ, vd "odour"/"odor", "pedestrianise"/"pedestrianize") của CÙNG một từ KHÔNG phải từ liên đới — KHÔNG đưa vào "related", chỉ ghi vào trường "altSpelling" của entry đó.`;
 
   return `Từ tiếng Anh: "${word}" (loại từ: ${partOfSpeech || "?"}).
 
@@ -55,6 +55,7 @@ Nhiệm vụ — làm TOÀN BỘ các bước sau trong MỘT lần trả lời,
 1. ${relatedStep}
 
 2. Với từ chính VÀ mỗi từ liên đới vừa đề xuất, tự viết đầy đủ thông tin từ điển:
+   - "altSpelling": cách viết khác của CHÍNH từ đó nếu có (Anh-Anh/Anh-Mỹ, vd "odour" -> "odor", "pedestrianize" -> "pedestrianise"), để trống nếu không có.
    - "phonetic": phiên âm IPA kiểu Anh-Anh chuẩn, KHÔNG kèm dấu gạch chéo "/" ở đầu/cuối (bỏ trống nếu là cụm từ không có phiên âm riêng).
    - "senses": danh sách các "ý cảnh" (nghĩa gốc) của từ đó. LƯU Ý: một từ có thể có NHIỀU loại từ khác nhau (vd "concrete" vừa là danh từ, vừa là động từ, vừa là tính từ) — mỗi loại từ khác nhau PHẢI là (các) sense riêng, KHÔNG được gộp hai loại từ khác nhau vào cùng một sense. Trong CÙNG một loại từ, hai định nghĩa thuộc CÙNG một ý cảnh khi một là ứng dụng trực tiếp của ý cảnh kia vào ngữ cảnh khác (vd thân cây/thân người/phần chính của vật đều là ứng dụng của ý cảnh "phần thân") — GỘP chúng vào MỘT sense. Chỉ tách sense mới khi nét nghĩa đã dịch chuyển sang phạm trù khái niệm khác hẳn (vd "phần thân" -> "vật chứa đồ"). Mỗi sense gồm:
      - "pos": loại từ CỦA RIÊNG sense này, MỘT từ tiếng Anh ĐẦY ĐỦ, chữ thường, KHÔNG viết tắt và KHÔNG liệt kê nhiều loại (vd "noun", "verb", "adjective", "adverb", "phrasal verb", "idiom" — không phải "n", không phải "n, adj, v").
@@ -68,7 +69,7 @@ Chỉ đề xuất và viết nghĩa cho từ THỰC SỰ tồn tại và thông
 
 Trả về CHỈ JSON theo schema:
 {"related":[{"word":"...","pos":"v|n|adj|phrase"}],
- "entries":[{"word":"...","phonetic":"...","senses":[{"pos":"noun|verb|adjective|...","meaningVi":"...","definitionEn":"...","example":"..."}],"synonyms":"...","antonyms":"..."}]}
+ "entries":[{"word":"...","altSpelling":"...","phonetic":"...","senses":[{"pos":"noun|verb|adjective|...","meaningVi":"...","definitionEn":"...","example":"..."}],"synonyms":"...","antonyms":"..."}]}
 
 "entries" phải bao gồm CẢ từ chính "${word}" và mọi từ liên đới ở mục "related". Không giải thích gì thêm ngoài JSON.`;
 }
@@ -258,6 +259,7 @@ export async function POST(req: NextRequest) {
 
 interface ExpandEntryRaw {
   word?: unknown;
+  altSpelling?: unknown;
   pos?: unknown;
   phonetic?: unknown;
   senses?: unknown;
@@ -282,8 +284,9 @@ function normalizeWordKey(w: string): string {
 //   words at all (not even v/n/adj), since its base verb is expected to be
 //   added as its own separate entry rather than inferred here.
 function parseExpandEntries(parsed: { entries?: unknown }, mainWord: string) {
-  const rawEntries = Array.isArray(parsed.entries) ? (parsed.entries as ExpandEntryRaw[]) : [];
   const mainKey = normalizeWordKey(mainWord);
+  const isMain = (e: ExpandEntryRaw) => normalizeWordKey(String(e.word ?? "")) === mainKey;
+  const rawEntries = (Array.isArray(parsed.entries) ? (parsed.entries as ExpandEntryRaw[]) : []).sort((a, b) => Number(isMain(b)) - Number(isMain(a)));
   const mainIsPhrase = mainWord.trim().includes(" ");
   const seen = new Set<string>();
 
@@ -293,7 +296,7 @@ function parseExpandEntries(parsed: { entries?: unknown }, mainWord: string) {
       if (!entryWord) return null;
       const pos = String(e.pos ?? "").trim();
       const key = normalizeWordKey(entryWord);
-      if (seen.has(key)) return null; // duplicate word text — keep only the first
+      if (seen.has(key)) return null; // duplicate word text or another entry's alt spelling — keep only the first
       if (mainIsPhrase && key !== mainKey) return null; // phrase input: no related words at all, any pos
 
       const rawSenses = Array.isArray(e.senses) ? e.senses : [];
@@ -318,9 +321,13 @@ function parseExpandEntries(parsed: { entries?: unknown }, mainWord: string) {
         .filter((s): s is { pos: string; meaningVi: string; definitionEn: string; example: string } => s !== null);
       if (senses.length === 0) return null;
 
+      const altSpelling = String(e.altSpelling ?? "").trim();
+      const altKey = normalizeWordKey(altSpelling);
       seen.add(key);
+      if (altKey) seen.add(altKey);
       return {
         word: entryWord,
+        altSpelling: altKey && altKey !== key ? altSpelling : "",
         // Short display tag for the related-word suggestion list (e.g. "v",
         // "n") — not what gets saved onto senses, so it's fine if the model's
         // top-level `pos` only reflects the entry's primary part of speech.
@@ -382,11 +389,13 @@ function buildAiLemmatizePrompt(rawWord: string): string {
 
 1. KIỂM TRA: đây có phải một từ/cụm từ tiếng Anh CÓ THẬT và có nghĩa rõ ràng không? Từ chối nếu đây là: một câu hoàn chỉnh (có chủ ngữ+động từ diễn đạt một ý trọn vẹn), văn bản vô nghĩa/gõ nhầm, ngôn ngữ khác không phải tiếng Anh, hoặc không phải từ/cụm từ thực sự tồn tại trong tiếng Anh. Nếu bị từ chối, trả về {"valid": false, "reason": "<lý do ngắn gọn bằng tiếng Việt>"} và DỪNG.
 
-2. Nếu hợp lệ: chuẩn hoá về DẠNG GỐC trong từ điển (lemma) — ví dụ số nhiều -> số ít, động từ chia thì -> nguyên mẫu, so sánh hơn/nhất -> dạng gốc, cụm động từ chia thì -> dạng nguyên mẫu của cụm. Giữ nguyên nếu đã là dạng gốc. Viết chữ thường, trừ khi là danh từ riêng/từ luôn viết hoa.
+2. Nếu hợp lệ: chuẩn hoá về DẠNG GỐC trong từ điển (lemma) — ví dụ số nhiều -> số ít, động từ chia thì -> nguyên mẫu, so sánh hơn/nhất -> dạng gốc, cụm động từ chia thì -> dạng nguyên mẫu của cụm. Giữ nguyên nếu đã là dạng gốc. Giữ nguyên cách viết (Anh-Anh hay Anh-Mỹ) của văn bản gốc. Viết chữ thường, trừ khi là danh từ riêng/từ luôn viết hoa.
+
+3. Nếu lemma có cách viết khác (Anh-Anh/Anh-Mỹ, vd "odour" -> "odor", "pedestrianise" -> "pedestrianize"), ghi cách viết đó vào "altSpelling" (cùng dạng gốc, chữ thường). Để trống nếu không có.
 
 Trả về CHỈ JSON theo một trong hai dạng:
 - Không hợp lệ: {"valid": false, "reason": "..."}
-- Hợp lệ: {"valid": true, "lemma": "..."}
+- Hợp lệ: {"valid": true, "lemma": "...", "altSpelling": "..."}
 Không giải thích gì thêm ngoài JSON.`;
 }
 
@@ -401,13 +410,14 @@ async function handleAiLemmatize(rawWord: string, premium: boolean) {
       userPrompt: buildAiLemmatizePrompt(rawWord),
       isPremium: premium,
     });
-    const parsed = JSON.parse(raw) as { valid?: unknown; reason?: unknown; lemma?: unknown };
+    const parsed = JSON.parse(raw) as { valid?: unknown; reason?: unknown; lemma?: unknown; altSpelling?: unknown };
     if (parsed.valid !== true) {
       return NextResponse.json({ valid: false, reason: String(parsed.reason ?? "Không nhận diện được đây là từ tiếng Anh hợp lệ.") });
     }
     const lemma = String(parsed.lemma ?? "").trim();
     if (!lemma) return NextResponse.json({ valid: false, reason: "AI không xác định được dạng gốc của từ." });
-    return NextResponse.json({ valid: true, lemma });
+    const altSpelling = String(parsed.altSpelling ?? "").trim();
+    return NextResponse.json({ valid: true, lemma, altSpelling: normalizeWordKey(altSpelling) !== normalizeWordKey(lemma) ? altSpelling : "" });
   } catch (e) {
     if (e instanceof PremiumRequiredError) return premiumRequiredResponse();
     console.error("[POST english/gloss aiLemmatize error]", e);
