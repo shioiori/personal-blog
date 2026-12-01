@@ -56,7 +56,7 @@ Nhiệm vụ — làm TOÀN BỘ các bước sau trong MỘT lần trả lời,
 
 2. Với từ chính VÀ mỗi từ liên đới vừa đề xuất, tự viết đầy đủ thông tin từ điển:
    - "altSpelling": cách viết khác của CHÍNH từ đó nếu có (Anh-Anh/Anh-Mỹ, vd "odour" -> "odor", "pedestrianize" -> "pedestrianise"), để trống nếu không có.
-   - "phonetic": phiên âm IPA kiểu Anh-Anh chuẩn, KHÔNG kèm dấu gạch chéo "/" ở đầu/cuối (bỏ trống nếu là cụm từ không có phiên âm riêng).
+   - "phonetic": phiên âm IPA kiểu Anh-Mỹ theo Cambridge (US): không dấu chấm ngăn âm tiết, dùng r, l, e, ɡ, ɚ, ɝː, oʊ, ɑː, t̬; KHÔNG kèm dấu gạch chéo "/" ở đầu/cuối (bỏ trống nếu là cụm từ không có phiên âm riêng).
    - "senses": danh sách các "ý cảnh" (nghĩa gốc) của từ đó. LƯU Ý: một từ có thể có NHIỀU loại từ khác nhau (vd "concrete" vừa là danh từ, vừa là động từ, vừa là tính từ) — mỗi loại từ khác nhau PHẢI là (các) sense riêng, KHÔNG được gộp hai loại từ khác nhau vào cùng một sense. Trong CÙNG một loại từ, hai định nghĩa thuộc CÙNG một ý cảnh khi một là ứng dụng trực tiếp của ý cảnh kia vào ngữ cảnh khác (vd thân cây/thân người/phần chính của vật đều là ứng dụng của ý cảnh "phần thân") — GỘP chúng vào MỘT sense. Chỉ tách sense mới khi nét nghĩa đã dịch chuyển sang phạm trù khái niệm khác hẳn (vd "phần thân" -> "vật chứa đồ"). Mỗi sense gồm:
      - "pos": loại từ CỦA RIÊNG sense này, MỘT từ tiếng Anh ĐẦY ĐỦ, chữ thường, KHÔNG viết tắt và KHÔNG liệt kê nhiều loại (vd "noun", "verb", "adjective", "adverb", "phrasal verb", "idiom" — không phải "n", không phải "n, adj, v").
      - "meaningVi": nghĩa tiếng Việt ngắn gọn kiểu từ điển Anh-Việt (tối đa ~6 từ). Nếu sense này gộp nhiều cách dùng, liệt kê gọn trong ngoặc, ví dụ "phần thân (thân cây, thân người)".

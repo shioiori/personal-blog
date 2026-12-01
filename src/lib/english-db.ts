@@ -1,5 +1,6 @@
 import { sql, once } from "./db";
 import { deleteImages } from "./english-images";
+import { normalizeIpa } from "./english-ipa";
 import type { EnglishWord, EnglishSense, EnglishGroup, FlashcardCard, ImportWordInput } from "@/src/declaration/english";
 
 // ── Schema ────────────────────────────────────────────────────────────────────
@@ -182,7 +183,7 @@ async function insertSenses(wordId: number, senses: SenseInput[]): Promise<void>
     const s = senses[i];
     await sql`
       INSERT INTO english_senses (word_id, phonetic, part_of_speech, cambridge_meaning, meaning_vi, example, synonyms, antonyms, note, images, sort_order)
-      VALUES (${wordId}, ${s.phonetic ?? null}, ${s.partOfSpeech ?? null}, ${s.cambridgeMeaning ?? null}, ${s.meaningVi ?? null}, ${s.example ?? null}, ${s.synonyms ?? null}, ${s.antonyms ?? null}, ${s.note ?? null}, ${s.images ?? []}, ${i})
+      VALUES (${wordId}, ${normalizeIpa(s.phonetic)},${s.partOfSpeech ?? null}, ${s.cambridgeMeaning ?? null}, ${s.meaningVi ?? null}, ${s.example ?? null}, ${s.synonyms ?? null}, ${s.antonyms ?? null}, ${s.note ?? null}, ${s.images ?? []}, ${i})
     `;
   }
 }

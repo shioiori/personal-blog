@@ -1,5 +1,6 @@
 import type { CambridgeCrawlData } from "@/src/components/english/study/crawlData";
 import { localNormalize } from "@/src/lib/english-lemmatize";
+import { pickIpa } from "@/src/lib/english-ipa";
 import type { EnglishWord } from "@/src/declaration/english";
 
 // Shared autofill pipeline for word-add, used by both the EditWordModal (web
@@ -140,7 +141,7 @@ async function crawlAndDedupe(wordText: string, attempt = 0): Promise<CrawlResul
 
   return {
     flatDefs,
-    ipa: dict.pronunciations?.find((p) => p.ipa)?.ipa || "",
+    ipa: pickIpa(dict.pronunciations),
     synonyms: (dict.synonyms ?? []).join(", "),
     antonyms: (dict.antonyms ?? []).join(", "),
   };

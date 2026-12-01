@@ -1,4 +1,5 @@
 import type { EnglishWord } from "@/src/declaration/english";
+import { pickIpa } from "@/src/lib/english-ipa";
 
 export interface CambridgeCrawlData {
   fetchedAt?: string;
@@ -21,5 +22,5 @@ export function getCrawlAudioUrl(word: EnglishWord): string | undefined {
 
 export function getCrawlIpa(word: EnglishWord): string | undefined {
   const dict = getCrawlData(word);
-  return dict?.pronunciations?.find((p) => p.ipa)?.ipa;
+  return pickIpa(dict?.pronunciations) || undefined;
 }
