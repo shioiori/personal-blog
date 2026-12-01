@@ -54,6 +54,8 @@
             "addTitle": "Add new word",
             "edit": "Edit",
             "delete": "Delete",
+            "removeFromGroup": "Remove from group \"{name}\"",
+            "removeFromGroupFailed": "Could not remove from group",
             "word": "Word / phrase",
             "altSpelling": "Alternative spelling",
             "sourceUrl": "Source",

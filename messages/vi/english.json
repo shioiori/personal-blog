@@ -54,6 +54,8 @@
             "addTitle": "Thêm từ mới",
             "edit": "Sửa",
             "delete": "Xoá",
+            "removeFromGroup": "Bỏ khỏi nhóm \"{name}\"",
+            "removeFromGroupFailed": "Không bỏ khỏi nhóm được",
             "word": "Từ / cụm từ",
             "altSpelling": "Cách viết khác",
             "sourceUrl": "Nguồn",
