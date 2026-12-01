@@ -43,14 +43,11 @@ function CategoryGroupsDialog({
   value: EssayCategoryGroups;
   onChange: (category: EssayCategory, groupIds: number[]) => void;
 }) {
-  const { groups } = useEnglishStudy();
   const [category, setCategory] = useState(initialCategory);
 
   useEffect(() => {
     if (open) setCategory(initialCategory);
   }, [open, initialCategory]);
-
-  const attached = value[category] ?? [];
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -74,33 +71,37 @@ function CategoryGroupsDialog({
             <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
               Word group của {essayCategoryLabel(category)}
             </span>
-            {groups.length === 0 ? (
-              <p className="text-sm text-muted-foreground">Chưa có word group nào.</p>
-            ) : (
-              <div className="flex max-h-64 flex-wrap gap-1.5 overflow-y-auto">
-                {groups.map((g) => {
-                  const on = attached.includes(g.id);
-                  return (
-                    <button
-                      key={g.id}
-                      type="button"
-                      aria-pressed={on}
-                      title={g.name}
-                      onClick={() => onChange(category, on ? attached.filter((id) => id !== g.id) : [...attached, g.id])}
-                      className={cn(chipClass(on), "max-w-full")}
-                    >
-                      {on && <Check className="h-3 w-3 shrink-0" />}
-                      <span className="truncate">{g.name}</span>
-                      <span className="shrink-0 opacity-70">{g.wordIds.length}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
+            <GroupPicker value={value[category] ?? []} onChange={(ids) => onChange(category, ids)} />
           </div>
         </div>
       </DialogContent>
     </Dialog>
+  );
+}
+
+function GroupPicker({ value, onChange }: { value: number[]; onChange: (groupIds: number[]) => void }) {
+  const { groups } = useEnglishStudy();
+  if (groups.length === 0) return <p className="text-sm text-muted-foreground">Chưa có word group nào.</p>;
+  return (
+    <div className="flex max-h-64 flex-wrap gap-1.5 overflow-y-auto">
+      {groups.map((g) => {
+        const on = value.includes(g.id);
+        return (
+          <button
+            key={g.id}
+            type="button"
+            aria-pressed={on}
+            title={g.name}
+            onClick={() => onChange(on ? value.filter((id) => id !== g.id) : [...value, g.id])}
+            className={cn(chipClass(on), "max-w-full")}
+          >
+            {on && <Check className="h-3 w-3 shrink-0" />}
+            <span className="truncate">{g.name}</span>
+            <span className="shrink-0 opacity-70">{g.wordIds.length}</span>
+          </button>
+        );
+      })}
+    </div>
   );
 }
 
@@ -115,6 +116,8 @@ export function EssayTab() {
   const [filter, setFilter] = useState<EssayCategory | "all" | "none" | "done">("all");
   const [categoryGroups, setCategoryGroups] = useState<EssayCategoryGroups>({});
   const [groupsDialogOpen, setGroupsDialogOpen] = useState(false);
+  const [essayGroupsOpen, setEssayGroupsOpen] = useState(false);
+  const { groups } = useEnglishStudy();
   const titleRef = useRef<HTMLTextAreaElement | null>(null);
 
   useLayoutEffect(() => {
@@ -149,6 +152,21 @@ export function EssayTab() {
     if (res?.ok) {
       const saved = (await res.json()) as { groupIds: number[] };
       setCategoryGroups((prev) => ({ ...prev, [category]: saved.groupIds }));
+    }
+  }
+
+  async function updateEssayGroups(groupIds: number[]) {
+    if (!essay) return;
+    const essayId = essay.id;
+    setEssay((prev) => prev && { ...prev, groupIds });
+    const res = await fetch(`/api/english/essay/${essayId}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ groupIds }),
+    }).catch(() => null);
+    if (res?.ok) {
+      const saved = (await res.json()) as { groupIds: number[] };
+      setEssay((prev) => (prev?.id === essayId ? { ...prev, groupIds: saved.groupIds } : prev));
     }
   }
 
@@ -470,6 +488,39 @@ export function EssayTab() {
         </div>
       </div>
 
+      <div className="space-y-2">
+        <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Word group của đề</span>
+        <div className="flex flex-wrap gap-1.5">
+          {groups
+            .filter((g) => essay.groupIds.includes(g.id))
+            .map((g) => (
+              <span key={g.id} title={g.name} className={cn(chipClass(true), "max-w-full pr-1.5")}>
+                <span className="truncate">{g.name}</span>
+                <button
+                  type="button"
+                  onClick={() => updateEssayGroups(essay.groupIds.filter((id) => id !== g.id))}
+                  title="Gỡ word group"
+                  className="shrink-0 rounded-full p-0.5 hover:bg-primary-foreground/20"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </span>
+            ))}
+          <button type="button" onClick={() => setEssayGroupsOpen(true)} className={chipClass(false)}>
+            <Plus className="h-3 w-3" /> Thêm
+          </button>
+        </div>
+      </div>
+
+      <Dialog open={essayGroupsOpen} onOpenChange={setEssayGroupsOpen}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Gắn word group vào đề</DialogTitle>
+          </DialogHeader>
+          <GroupPicker value={essay.groupIds} onChange={updateEssayGroups} />
+        </DialogContent>
+      </Dialog>
+
       <div className="flex flex-wrap items-end gap-1 border-b border-border">
         {essay.drafts.map((d, i) => {
           const active = d.id === activeDraft?.id;
@@ -514,7 +565,7 @@ export function EssayTab() {
           key={activeDraft.id}
           text={activeDraft.text}
           onChange={(text) => updateDraftText(activeDraft.id, text)}
-          highlightCategories={essay.categories.filter((c) => categoryGroups[c]?.length)}
+          highlight={{ categories: essay.categories.filter((c) => categoryGroups[c]?.length), groupIds: essay.groupIds }}
         />
       )}
     </div>

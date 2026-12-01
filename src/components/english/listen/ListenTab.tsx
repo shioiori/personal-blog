@@ -1,7 +1,7 @@
 "use client";
 
 import { memo, useEffect, useMemo, useRef, useState } from "react";
-import { useLocale, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import { Pause, Play, Repeat, Shuffle, SkipBack, SkipForward, AlertTriangle } from "lucide-react";
 import { Button } from "@/src/components/ui/Button";
 import { Checkbox } from "@/src/components/ui/Checkbox";
@@ -12,15 +12,12 @@ import type { EnglishGroup, EnglishWord } from "@/src/declaration/english";
 import { cn } from "@/src/utils/ui";
 import { sortWords, type SortDir, type SortField } from "../shared/wordFilter";
 import { FlashcardProgress } from "../shared/FlashcardCard";
-import { DEFAULT_LISTEN_SETTINGS, READ_PARTS, useListenSettings, type ListenSettings, type ReadPart, type ScopeMode } from "./listenSettings";
-import { useAutoReader, spellOut, type ActiveSegment } from "./useAutoReader";
-import { leadIns, type LeadLang } from "./leadPhrases";
-import { WordChecklist } from "./WordChecklist";
-import { BROWSER_VOICE_PREFIX, ViVoiceSection, usePiperStore } from "./ViVoiceSection";
-import { isPiperVoice } from "./piperVoice";
+import { useListenPlayer } from "@/src/context/listenPlayer";
+import { DEFAULT_LISTEN_SETTINGS, READ_PARTS, type ListenSettings, type ReadPart } from "./listenSettings";
+import { pickScope, ScopePicker } from "../shared/scope";
+import { spellOut, type ActiveSegment } from "./useAutoReader";
+import { ViVoiceSection } from "./ViVoiceSection";
 import { pickVoice, speechSupported, waitForVoices } from "./speechEngine";
-
-const SCOPE_MODES: ScopeMode[] = ["groups", "groupWords", "words"];
 
 const PART_LABEL_KEY: Record<ReadPart, string> = {
   word: "partWord",
@@ -34,36 +31,14 @@ const PART_LABEL_KEY: Record<ReadPart, string> = {
   note: "partNote",
 };
 
-function inAnyGroup(w: EnglishWord, groupIds: Set<number>) {
-  return w.groupIds.some((g) => groupIds.has(g));
-}
-
 function scopeWords(words: EnglishWord[], s: ListenSettings): EnglishWord[] {
   return sortWords(pickScope(words, s), s.order.sortField, s.order.sortDir);
-}
-
-function pickScope(words: EnglishWord[], s: ListenSettings): EnglishWord[] {
-  switch (s.scopeMode) {
-    case "groups": {
-      const set = new Set(s.groupIds);
-      return words.filter((w) => inAnyGroup(w, set));
-    }
-    case "groupWords": {
-      const groupSet = new Set(s.gwGroupIds);
-      const wordSet = new Set(s.gwExtraWordIds);
-      return words.filter((w) => wordSet.has(w.id) || inAnyGroup(w, groupSet));
-    }
-    case "words": {
-      const set = new Set(s.wordIds);
-      return words.filter((w) => set.has(w.id));
-    }
-  }
 }
 
 export function ListenTab() {
   const t = useTranslations("English");
   const { words, groups, loaded } = useEnglishStudy();
-  const { settings, update } = useListenSettings();
+  const { settings, update, leadLang, piper, viPiper, reader, setQueueWords, setViewing } = useListenPlayer();
 
   // Only scope and order affect the queue — other settings (speed, pauses…) must not rebuild it.
   const { scopeMode, groupIds, gwGroupIds, gwExtraWordIds, wordIds, order } = settings;
@@ -71,13 +46,15 @@ export function ListenTab() {
     () => scopeWords(words, { ...DEFAULT_LISTEN_SETTINGS, scopeMode, groupIds, gwGroupIds, gwExtraWordIds, wordIds, order }),
     [words, scopeMode, groupIds, gwGroupIds, gwExtraWordIds, wordIds, order]
   );
-  const locale = useLocale();
-  const leadLang: LeadLang = settings.leadLang === "site" ? (locale.startsWith("vi") ? "vi" : "en") : settings.leadLang;
-  const leads = useMemo(() => leadIns(leadLang), [leadLang]);
-  const piper = usePiperStore();
-  const viPiper = isPiperVoice(settings.viVoice) && piper.stored.includes(settings.viVoice) ? settings.viVoice : null;
-  const viBrowserVoice = settings.viVoice.startsWith(BROWSER_VOICE_PREFIX) ? settings.viVoice.slice(BROWSER_VOICE_PREFIX.length) : null;
-  const reader = useAutoReader(queueWords, settings, leads, viPiper, viBrowserVoice);
+  useEffect(() => {
+    if (loaded) setQueueWords(queueWords);
+  }, [loaded, queueWords, setQueueWords]);
+
+  useEffect(() => {
+    setViewing(true);
+    return () => setViewing(false);
+  }, [setViewing]);
+
   const anyPart = READ_PARTS.some((p) => settings.parts[p]);
 
   const [viVoiceMissing, setViVoiceMissing] = useState(false);
@@ -198,20 +175,7 @@ const ConfigPanel = memo(function ConfigPanel({
   return (
     <div className="lg:col-span-2 space-y-4">
       <Section title={t("Listen.scope")}>
-        <div className="grid grid-cols-3 gap-1 rounded-md border border-border p-0.5">
-          {SCOPE_MODES.map((m) => (
-            <Button
-              key={m}
-              size="sm"
-              variant={settings.scopeMode === m ? "default" : "ghost"}
-              className="h-8"
-              onClick={() => update({ scopeMode: m })}
-            >
-              {t(`Listen.mode_${m}`)}
-            </Button>
-          ))}
-        </div>
-        <ScopeEditor settings={settings} update={update} words={words} groups={groups} />
+        <ScopePicker scope={settings} update={update} words={words} groups={groups} extraHint={t("Listen.extraWordsHint")} />
         <p className="text-xs text-muted-foreground">{t("Listen.wordCount", { count: queueCount })}</p>
       </Section>
 
@@ -356,91 +320,6 @@ const ConfigPanel = memo(function ConfigPanel({
     </div>
   );
 });
-
-function ScopeEditor({
-  settings,
-  update,
-  words,
-  groups,
-}: {
-  settings: ListenSettings;
-  update: (patch: Partial<ListenSettings>) => void;
-  words: EnglishWord[];
-  groups: EnglishGroup[];
-}) {
-  const t = useTranslations("English");
-
-  if (settings.scopeMode === "groups") {
-    return (
-      <GroupChips
-        groups={groups}
-        selected={settings.groupIds}
-        onToggle={(id, on) =>
-          update({ groupIds: on ? [...settings.groupIds, id] : settings.groupIds.filter((g) => g !== id) })
-        }
-      />
-    );
-  }
-
-  if (settings.scopeMode === "groupWords") {
-    // Words of the picked groups are always read; the checklist adds extra words from anywhere.
-    const groupSet = new Set(settings.gwGroupIds);
-    const lockedIds = new Set(words.filter((w) => inAnyGroup(w, groupSet)).map((w) => w.id));
-    return (
-      <div className="space-y-3">
-        <GroupChips
-          groups={groups}
-          selected={settings.gwGroupIds}
-          onToggle={(id, on) =>
-            update({ gwGroupIds: on ? [...settings.gwGroupIds, id] : settings.gwGroupIds.filter((g) => g !== id) })
-          }
-        />
-        <p className="text-xs text-muted-foreground">{t("Listen.extraWordsHint")}</p>
-        <WordChecklist
-          words={words}
-          selected={settings.gwExtraWordIds}
-          lockedIds={lockedIds}
-          onChange={(ids) => update({ gwExtraWordIds: ids })}
-        />
-      </div>
-    );
-  }
-
-  return <WordChecklist words={words} selected={settings.wordIds} onChange={(ids) => update({ wordIds: ids })} />;
-}
-
-function GroupChips({
-  groups,
-  selected,
-  onToggle,
-}: {
-  groups: EnglishGroup[];
-  selected: number[];
-  onToggle: (id: number, on: boolean) => void;
-}) {
-  const t = useTranslations("English");
-  if (groups.length === 0) return <p className="text-xs text-muted-foreground">{t("Listen.noGroups")}</p>;
-  return (
-    <div className="flex flex-wrap gap-1.5 max-h-48 overflow-y-auto">
-      {groups.map((g) => {
-        const on = selected.includes(g.id);
-        return (
-          <button
-            key={g.id}
-            type="button"
-            onClick={() => onToggle(g.id, !on)}
-            className={cn(
-              "px-2.5 py-1 rounded-full border text-xs transition-colors",
-              on ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground hover:text-foreground"
-            )}
-          >
-            {g.name} <span className="opacity-60">({g.wordIds.length})</span>
-          </button>
-        );
-      })}
-    </div>
-  );
-}
 
 // Memoised: picking words or changing other settings must not re-render the card or the (long) queue.
 const NowReading = memo(function NowReading({ word, parts, active }: { word: EnglishWord; parts: ListenSettings["parts"]; active: ActiveSegment | null }) {

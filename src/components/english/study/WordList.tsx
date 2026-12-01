@@ -31,8 +31,8 @@ export function WordList() {
   const [viewMode, setViewMode] = useState<ViewMode>("list");
   const [search, setSearch] = useState("");
   const [groupFilter, setGroupFilter] = useState<string>("all");
-  const [sortField, setSortField] = useState<SortField>("alphabet");
-  const [sortDir, setSortDir] = useState<SortDir>("asc");
+  const [sortField, setSortField] = useState<SortField>("frequency");
+  const [sortDir, setSortDir] = useState<SortDir>("desc");
   const [modalOpen, setModalOpen] = useState(false);
   const [editingWord, setEditingWord] = useState<EnglishWord | null>(null);
   const [startInEditMode, setStartInEditMode] = useState(false);

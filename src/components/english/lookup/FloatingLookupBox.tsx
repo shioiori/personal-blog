@@ -26,12 +26,16 @@ export function FloatingLookupBox() {
   const { isFloatingVisible: musicVisible, isBoxExpanded: musicExpanded } = useMusicContext();
   const [query, setQuery] = useState("");
   const [mounted, setMounted] = useState(false);
-  const stackedAboveMusic = musicVisible && musicExpanded;
+  const [embedded, setEmbedded] = useState(false);
+  const stackedAboveMusic = !embedded && musicVisible && musicExpanded;
 
   // Portal to <body> so this isn't visually clipped by the root layout's
   // `overflow-x-hidden` container (which Chromium also clips `position:
   // fixed` descendants against, even though only the x-axis is hidden).
-  useEffect(() => setMounted(true), []);
+  useEffect(() => {
+    setMounted(true);
+    setEmbedded(window.self !== window.top);
+  }, []);
 
   if (!isFloatingVisible || !mounted) return null;
 

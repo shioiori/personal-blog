@@ -146,6 +146,7 @@ export interface Essay {
   /** IELTS Task 2 topic ids from ESSAY_CATEGORIES; empty = not categorized. */
   categories: EssayCategory[];
   drafts: EssayDraft[];
+  groupIds: number[];
   done: boolean;
   createdAt: string;
   updatedAt: string;

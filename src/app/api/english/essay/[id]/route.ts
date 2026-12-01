@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getUserId, unauthorized } from "@/src/lib/auth";
-import { ensureEssayTables, getEssay, updateEssay, deleteEssay } from "@/src/lib/english-essay-db";
+import { ensureEssayTables, getEssay, updateEssay, deleteEssay, setEssayGroups } from "@/src/lib/english-essay-db";
 import { normalizeEssayCategories } from "@/src/lib/essay-categories";
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -19,7 +19,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   await ensureEssayTables();
   const { id } = await params;
 
-  let body: { title?: unknown; categories?: unknown; done?: unknown };
+  let body: { title?: unknown; categories?: unknown; done?: unknown; groupIds?: unknown };
   try {
     body = await req.json();
   } catch {
@@ -30,9 +30,15 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   const categories = Array.isArray(body.categories) ? normalizeEssayCategories(body.categories) : undefined;
   const done = typeof body.done === "boolean" ? body.done : undefined;
 
-  const essay = await updateEssay(userId, parseInt(id, 10), { title, categories, done });
+  const groupIds = Array.isArray(body.groupIds)
+    ? [...new Set(body.groupIds.filter((g): g is number => Number.isInteger(g)))]
+    : undefined;
+
+  const essayId = parseInt(id, 10);
+  const essay = await updateEssay(userId, essayId, { title, categories, done });
   if (!essay) return NextResponse.json({ error: "not found" }, { status: 404 });
-  return NextResponse.json(essay);
+  if (!groupIds) return NextResponse.json(essay);
+  return NextResponse.json({ ...essay, groupIds: await setEssayGroups(userId, essayId, groupIds) });
 }
 
 export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {

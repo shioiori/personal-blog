@@ -2,7 +2,7 @@
 
 import { WordList } from '@/src/components/english/study/WordList'
 import { ImportTab } from '@/src/components/english/study/ImportTab'
-import { FlashcardTab } from '@/src/components/english/review/FlashcardTab'
+import { ReviewTab } from '@/src/components/english/review/ReviewTab'
 import { RefreshDataButton } from '@/src/components/english/shared/RefreshDataButton'
 import {
   Tabs,
@@ -19,7 +19,8 @@ import { BookOpen, RotateCcw, Upload, PenLine, NotebookPen, GraduationCap, Headp
 import { EnglishProvider } from '@/src/context/english'
 import { EnglishLookupProvider } from '@/src/context/englishLookup'
 import { useTranslations } from 'next-intl'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { useListenPlayer } from '@/src/context/listenPlayer'
 
 const TABS = ['study', 'listen', 'review', 'writing', 'essay', 'import', 'gacha', 'gapfill']
 
@@ -27,10 +28,19 @@ export default function Page() {
   const t = useTranslations('English.Tabs')
   const [tab, setTab] = useState('study')
 
+  const { openSignal } = useListenPlayer()
+  const seenOpenSignal = useRef(openSignal)
+
   useEffect(() => {
     const fromHash = window.location.hash.slice(1)
     if (TABS.includes(fromHash)) setTab(fromHash)
   }, [])
+
+  useEffect(() => {
+    if (openSignal === seenOpenSignal.current) return
+    seenOpenSignal.current = openSignal
+    changeTab('listen')
+  }, [openSignal])
 
   function changeTab(value: string) {
     setTab(value)
@@ -86,7 +96,7 @@ export default function Page() {
           </TabsContent>
 
           <TabsContent value="review">
-            <FlashcardTab />
+            <ReviewTab />
           </TabsContent>
 
           <TabsContent value="writing">

@@ -145,7 +145,12 @@ export function useAutoReader(
   // Same ids but fresh data (e.g. a refetch after an edit) → swap in the new objects, keep the order.
   useEffect(() => {
     const byId = new Map(words.map((w) => [w.id, w]));
-    setOrder((prev) => prev.map((w) => byId.get(w.id) ?? w));
+    setOrder((prev) =>
+      prev.map((w) => {
+        const fresh = byId.get(w.id);
+        return fresh && !(fresh.summary && !w.summary) ? fresh : w;
+      })
+    );
   }, [words]);
 
   useEffect(() => () => ctrlRef.current?.abort(), []);

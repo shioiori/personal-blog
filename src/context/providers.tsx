@@ -2,6 +2,7 @@
 import { ThemeProvider } from "next-themes";
 import { LanguageProvider } from "./language";
 import { MusicProvider } from "./music";
+import { ListenPlayerProvider } from "./listenPlayer";
 import { AuthProvider } from "./auth";
 import { Language } from "../components/enums";
 
@@ -21,7 +22,9 @@ export function Providers({
     >
       <LanguageProvider locale={locale}>
         <AuthProvider>
-          <MusicProvider>{children}</MusicProvider>
+          <MusicProvider>
+            <ListenPlayerProvider>{children}</ListenPlayerProvider>
+          </MusicProvider>
         </AuthProvider>
       </LanguageProvider>
     </ThemeProvider>

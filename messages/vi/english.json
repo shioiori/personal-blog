@@ -117,7 +117,9 @@
             "summaryHard": "Khó: {count}",
             "summaryGood": "Nhớ: {count}",
             "summaryEasy": "Dễ: {count}",
-            "restart": "Ôn lại từ đầu"
+            "restart": "Ôn lại từ đầu",
+            "mode_flashcard": "Flashcard",
+            "mode_quiz": "Trắc nghiệm"
         },
         "Settings": {
             "forecast": "Số từ cần ôn 7 ngày tới",
@@ -278,6 +280,9 @@
             "noViVoice": "Trình duyệt chưa có giọng đọc tiếng Việt nên phần tiếng Việt có thể bị đọc sai. Hãy tải giọng Piper ở mục \"Giọng tiếng Việt\" bên dưới.",
             "noSpeech": "Trình duyệt không hỗ trợ đọc văn bản.",
             "queue": "Danh sách đọc",
+            "openTab": "Mở tab Nghe",
+            "stopAndClose": "Dừng và đóng",
+            "minimize": "Thu nhỏ",
             "partSpelling": "Đánh vần",
             "leadIns": "Đọc câu chuyển tiếp",
             "leadInsHint": "Đọc \"Nghĩa tiếng Anh là…\", \"Ví dụ…\" trước mỗi phần; từ có nhiều nghĩa sẽ đọc thêm \"Nghĩa thứ nhất…\", \"Nghĩa thứ hai…\".",
@@ -306,6 +311,38 @@
             "leadLangVi": "Câu nối tiếng Việt",
             "leadLangEn": "Câu nối tiếng Anh",
             "showMore": "Hiện thêm ({count} từ nữa)"
+        },
+        "Quiz": {
+            "scope": "Phạm vi",
+            "extraWordsHint": "Kiểm tra toàn bộ từ của các nhóm đã chọn, cộng thêm các từ bạn tick bên dưới (không cần nằm trong nhóm).",
+            "types": "Dạng câu hỏi",
+            "type_blank": "Điền từ vào chỗ trống",
+            "type_meaningEn": "Nghĩa tiếng Anh → chọn từ",
+            "type_meaningVi": "Nghĩa tiếng Việt → chọn từ",
+            "count": "Số câu",
+            "countAll": "Tất cả",
+            "wordCount": "{count} từ trong phạm vi",
+            "usableCount": "{count} từ đủ dữ liệu cho dạng câu đã chọn",
+            "noType": "Chọn ít nhất một dạng câu hỏi",
+            "needMoreWords": "Cần ít nhất 4 từ trong kho để tạo đáp án",
+            "noUsable": "Không có từ nào trong phạm vi đủ dữ liệu cho dạng câu đã chọn",
+            "start": "Bắt đầu",
+            "srsHint": "Câu trả lời được cập nhật vào lịch ôn tập: sai hoặc không biết → ôn lại từ đầu; đúng → Good nếu từ đã đến hạn.",
+            "prompt_blank": "Chọn từ điền vào chỗ trống",
+            "prompt_meaningEn": "Từ nào có nghĩa này?",
+            "prompt_meaningVi": "Từ nào có nghĩa này?",
+            "dontKnow": "Không biết",
+            "next": "Câu tiếp",
+            "finish": "Xem kết quả",
+            "quit": "Dừng",
+            "practice": "luyện lại",
+            "keyHint": "Phím 1–4 hoặc A–D để chọn, 0 = Không biết, Enter = câu tiếp",
+            "score": "Đúng {correct}/{total}",
+            "practiceHint": "Lượt làm lại chỉ để luyện, không cập nhật lịch ôn tập.",
+            "allCorrect": "Bạn đã trả lời đúng tất cả!",
+            "wrongList": "Từ cần ôn lại",
+            "retryWrong": "Làm lại câu sai",
+            "newQuiz": "Làm bài mới"
         }
     }
 }

@@ -117,7 +117,9 @@
             "summaryHard": "Hard: {count}",
             "summaryGood": "Remembered: {count}",
             "summaryEasy": "Easy: {count}",
-            "restart": "Review again from the start"
+            "restart": "Review again from the start",
+            "mode_flashcard": "Flashcard",
+            "mode_quiz": "Quiz"
         },
         "Settings": {
             "forecast": "Words due in the next 7 days",
@@ -278,6 +280,9 @@
             "noViVoice": "This browser has no Vietnamese voice, so Vietnamese parts may be read incorrectly. Download the Piper voice under \"Vietnamese voice\" below.",
             "noSpeech": "This browser does not support text-to-speech.",
             "queue": "Reading queue",
+            "openTab": "Open the Listen tab",
+            "stopAndClose": "Stop and close",
+            "minimize": "Minimize",
             "partSpelling": "Spelling",
             "leadIns": "Spoken transitions",
             "leadInsHint": "Say \"The English meaning is…\", \"For example…\" before each part; words with several meanings also get \"First meaning…\", \"Second meaning…\".",
@@ -306,6 +311,38 @@
             "leadLangVi": "Vietnamese transitions",
             "leadLangEn": "English transitions",
             "showMore": "Show more ({count} more)"
+        },
+        "Quiz": {
+            "scope": "Scope",
+            "extraWordsHint": "Quizzes every word of the picked groups, plus any words you tick below (they don't need to be in a group).",
+            "types": "Question types",
+            "type_blank": "Fill in the blank",
+            "type_meaningEn": "English meaning → word",
+            "type_meaningVi": "Vietnamese meaning → word",
+            "count": "Questions",
+            "countAll": "All",
+            "wordCount": "{count} words in scope",
+            "usableCount": "{count} words have data for the picked question types",
+            "noType": "Pick at least one question type",
+            "needMoreWords": "You need at least 4 saved words to build the options",
+            "noUsable": "No word in scope has data for the picked question types",
+            "start": "Start",
+            "srsHint": "Answers update the review schedule: wrong or don't know → start over; correct → Good if the word is due.",
+            "prompt_blank": "Pick the word for the blank",
+            "prompt_meaningEn": "Which word has this meaning?",
+            "prompt_meaningVi": "Which word has this meaning?",
+            "dontKnow": "Don't know",
+            "next": "Next",
+            "finish": "See results",
+            "quit": "Stop",
+            "practice": "practice",
+            "keyHint": "Keys 1–4 or A–D to pick, 0 = Don't know, Enter = next",
+            "score": "{correct}/{total} correct",
+            "practiceHint": "Retry rounds are practice only and don't update the review schedule.",
+            "allCorrect": "You got everything right!",
+            "wrongList": "Words to review",
+            "retryWrong": "Retry wrong ones",
+            "newQuiz": "New quiz"
         }
     }
 }
