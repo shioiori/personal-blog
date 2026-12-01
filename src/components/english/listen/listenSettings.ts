@@ -3,9 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { SortDir, SortField } from "../shared/wordFilter";
 import { isPiperVoice } from "./piperVoice";
-
-export type ScopeMode = "groups" | "groupWords" | "words";
-const SCOPE_MODES: ScopeMode[] = ["groups", "groupWords", "words"];
+import { EMPTY_SCOPE, validScopeMode, type WordScope } from "../shared/scope";
 
 /** Pieces of a word that can be read, in reading order. */
 export const READ_PARTS = [
@@ -21,17 +19,9 @@ export const READ_PARTS = [
 ] as const;
 export type ReadPart = (typeof READ_PARTS)[number];
 
-export interface ListenSettings {
-  scopeMode: ScopeMode;
+export interface ListenSettings extends WordScope {
   /** Reading order (same options as the Study tab sort); ignored while shuffle is on. */
   order: { sortField: SortField; sortDir: SortDir };
-  /** Groups picked in "groups" mode. */
-  groupIds: number[];
-  /** "groupWords" mode: every word of these groups, plus extra words picked from anywhere. */
-  gwGroupIds: number[];
-  gwExtraWordIds: number[];
-  /** Words picked in "words" mode. */
-  wordIds: number[];
   parts: Record<ReadPart, boolean>;
   /** Speak a short lead-in ("English meaning:", "Example:"…) in the site language before each part. */
   leadIns: boolean;
@@ -51,12 +41,8 @@ export interface ListenSettings {
 }
 
 export const DEFAULT_LISTEN_SETTINGS: ListenSettings = {
-  scopeMode: "groups",
+  ...EMPTY_SCOPE,
   order: { sortField: "alphabet", sortDir: "asc" },
-  groupIds: [],
-  gwGroupIds: [],
-  gwExtraWordIds: [],
-  wordIds: [],
   parts: {
     word: true,
     spelling: false,
@@ -94,7 +80,7 @@ function load(): ListenSettings {
     return {
       ...DEFAULT_LISTEN_SETTINGS,
       ...rest,
-      scopeMode: SCOPE_MODES.includes(rest.scopeMode as ScopeMode) ? (rest.scopeMode as ScopeMode) : DEFAULT_LISTEN_SETTINGS.scopeMode,
+      scopeMode: validScopeMode(rest.scopeMode) ?? DEFAULT_LISTEN_SETTINGS.scopeMode,
       order: {
         ...DEFAULT_LISTEN_SETTINGS.order,
         ...(legacyFilter?.sortField ? { sortField: legacyFilter.sortField } : {}),

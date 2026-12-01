@@ -688,6 +688,19 @@ export async function upsertFlashcardGrade(userId: number, wordId: number, grade
   return true;
 }
 
+export async function gradeQuizAnswer(userId: number, wordId: number, correct: boolean): Promise<boolean> {
+  if (!correct) return upsertFlashcardGrade(userId, wordId, 0);
+  const rows = await sql`
+    SELECT f.due_date <= CURRENT_DATE AS due
+    FROM english_words w
+    LEFT JOIN english_flashcard f ON f.word_id = w.id
+    WHERE w.id = ${wordId} AND w.user_id = ${userId}
+  `;
+  if (!rows[0]) return false;
+  if (rows[0].due === false) return true;
+  return upsertFlashcardGrade(userId, wordId, 2);
+}
+
 // ── Bulk import ──────────────────────────────────────────────────────────────
 
 export async function bulkImportWords(

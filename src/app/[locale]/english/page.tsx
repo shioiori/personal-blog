@@ -2,7 +2,7 @@
 
 import { WordList } from '@/src/components/english/study/WordList'
 import { ImportTab } from '@/src/components/english/study/ImportTab'
-import { FlashcardTab } from '@/src/components/english/review/FlashcardTab'
+import { ReviewTab } from '@/src/components/english/review/ReviewTab'
 import { RefreshDataButton } from '@/src/components/english/shared/RefreshDataButton'
 import {
   Tabs,
@@ -96,7 +96,7 @@ export default function Page() {
           </TabsContent>
 
           <TabsContent value="review">
-            <FlashcardTab />
+            <ReviewTab />
           </TabsContent>
 
           <TabsContent value="writing">
