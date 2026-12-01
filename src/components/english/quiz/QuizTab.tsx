@@ -12,9 +12,15 @@ import { pickScope, ScopePicker } from "../shared/scope";
 import { FlashcardProgress } from "../shared/FlashcardCard";
 import { QUESTION_COUNTS, QUESTION_TYPES, useQuizSettings } from "./quizSettings";
 import { BLANK, buildQuiz, enabledTypes, isQuizzable, type QuizQuestion } from "./buildQuiz";
+import type { EnglishSense, EnglishWord } from "@/src/declaration/english";
 
 const LETTERS = ["A", "B", "C", "D"];
 const DONT_KNOW = -1;
+
+function senseFor(w: EnglishWord, pos?: string): EnglishSense | undefined {
+  const p = pos?.toLowerCase();
+  return w.senses.find((s) => p && s.partOfSpeech?.toLowerCase() === p) ?? w.senses[0];
+}
 
 interface Session {
   questions: QuizQuestion[];
@@ -216,14 +222,17 @@ function QuestionView({
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-        {options.map((o, i) => (
+        {options.map((o, i) => {
+          const s = !answered ? undefined : i === answerIndex ? sense : senseFor(o, sense.partOfSpeech);
+          return (
           <button
             key={o.id}
             type="button"
             onClick={() => choose(i)}
             disabled={answered}
             className={cn(
-              "flex items-center gap-3 rounded-xl border px-4 py-3 text-left transition-colors",
+              "flex gap-3 rounded-xl border px-4 py-3 text-left transition-colors",
+              answered ? "items-start" : "items-center",
               !answered && "border-border hover:bg-muted/50",
               answered && i === answerIndex && "border-green-600 bg-green-600/10",
               answered && i === picked && i !== answerIndex && "border-red-500 bg-red-500/10",
@@ -233,11 +242,21 @@ function QuestionView({
             <span className="w-6 h-6 shrink-0 rounded-full border border-border flex items-center justify-center text-xs font-medium">
               {LETTERS[i]}
             </span>
-            <span className="font-medium">{o.word}</span>
-            {answered && i === answerIndex && <Check className="w-4 h-4 ml-auto text-green-600" />}
-            {answered && i === picked && i !== answerIndex && <X className="w-4 h-4 ml-auto text-red-500" />}
+            <span className="min-w-0 space-y-0.5">
+              <span className="block">
+                <span className="font-medium">{o.word}</span>
+                {s?.phonetic && <span className="ml-2 text-xs text-muted-foreground">/{s.phonetic}/</span>}
+              </span>
+              {s?.partOfSpeech && <span className="block text-[10px] uppercase text-muted-foreground">{s.partOfSpeech}</span>}
+              {s?.cambridgeMeaning && <span className="block text-xs italic text-muted-foreground">{s.cambridgeMeaning}</span>}
+              {s?.meaningVi && <span className="block text-sm font-medium">{s.meaningVi}</span>}
+              {s?.example && <span className="block text-xs text-muted-foreground">&quot;{s.example}&quot;</span>}
+            </span>
+            {answered && i === answerIndex && <Check className="w-4 h-4 ml-auto shrink-0 text-green-600" />}
+            {answered && i === picked && i !== answerIndex && <X className="w-4 h-4 ml-auto shrink-0 text-red-500" />}
           </button>
-        ))}
+          );
+        })}
       </div>
 
       {!answered ? (
@@ -245,18 +264,7 @@ function QuestionView({
           {t("Quiz.dontKnow")}
         </Button>
       ) : (
-        <>
-          <div className="rounded-xl border border-border p-4 space-y-1 text-sm">
-            <p>
-              <span className="font-semibold">{word.word}</span>
-              {sense.phonetic && <span className="ml-2 text-muted-foreground">/{sense.phonetic}/</span>}
-            </p>
-            {sense.cambridgeMeaning && <p className="italic text-muted-foreground">{sense.cambridgeMeaning}</p>}
-            {sense.meaningVi && <p className="font-medium">{sense.meaningVi}</p>}
-            {sense.example && <p className="text-muted-foreground">&quot;{sense.example}&quot;</p>}
-          </div>
-          <Button onClick={() => onNext(picked)}>{isLast ? t("Quiz.finish") : t("Quiz.next")}</Button>
-        </>
+        <Button onClick={() => onNext(picked)}>{isLast ? t("Quiz.finish") : t("Quiz.next")}</Button>
       )}
       <p className="text-center text-xs text-muted-foreground">{t("Quiz.keyHint")}</p>
     </div>
