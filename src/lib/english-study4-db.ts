@@ -1,0 +1,301 @@
+import { sql, once } from "./db";
+import { ensureEnglishTables } from "./english-db";
+import viMessages from "@/messages/vi/english.json";
+import { STUDY4_DEFAULT_MISTAKE_TYPES } from "@/src/declaration/study4";
+import type {
+  Study4Attempt,
+  Study4Overview,
+  Study4MistakeType,
+  Study4MistakeTypeDef,
+  Study4ParsedAttempt,
+  Study4Skill,
+  Study4TypeStat,
+  Study4WrongAnswer,
+} from "@/src/declaration/study4";
+
+export const STUDY4_SESSION_KEY = "study4_session";
+
+export const ensureStudy4Tables = once(async function ensureStudy4Tables() {
+  await ensureEnglishTables();
+  await sql.transaction([
+    sql`
+      CREATE TABLE IF NOT EXISTS english_study4_attempts (
+        id          SERIAL PRIMARY KEY,
+        user_id     INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        result_id   BIGINT NOT NULL,
+        test_id     INT NOT NULL,
+        title       TEXT NOT NULL,
+        url         TEXT NOT NULL,
+        skill       TEXT NOT NULL,
+        score       INT NOT NULL,
+        total       INT NOT NULL,
+        band        REAL,
+        duration    TEXT,
+        taken_at    DATE,
+        imported_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        CONSTRAINT english_study4_attempts_user_result_key UNIQUE (user_id, result_id)
+      )
+    `,
+    sql`
+      CREATE TABLE IF NOT EXISTS english_study4_answers (
+        id             SERIAL PRIMARY KEY,
+        attempt_id     INT NOT NULL REFERENCES english_study4_attempts(id) ON DELETE CASCADE,
+        number         INT NOT NULL,
+        part           INT NOT NULL,
+        qtype          TEXT NOT NULL,
+        question       TEXT NOT NULL DEFAULT '',
+        user_answer    TEXT NOT NULL DEFAULT '',
+        correct_answer TEXT NOT NULL DEFAULT '',
+        is_correct     BOOLEAN NOT NULL,
+        keywords       JSONB NOT NULL DEFAULT '[]',
+        excerpt        TEXT NOT NULL DEFAULT '',
+        explanation    TEXT NOT NULL DEFAULT '',
+        location       TEXT NOT NULL DEFAULT '',
+        mistake_type   TEXT,
+        note           TEXT NOT NULL DEFAULT '',
+        CONSTRAINT english_study4_answers_attempt_number_key UNIQUE (attempt_id, number)
+      )
+    `,
+    sql`ALTER TABLE english_study4_attempts ADD COLUMN IF NOT EXISTS kind TEXT`,
+    sql`UPDATE english_study4_answers SET mistake_type = NULL WHERE mistake_type = 'distractor'`,
+    sql`
+      CREATE TABLE IF NOT EXISTS english_study4_mistake_types (
+        user_id    INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        skill      TEXT NOT NULL,
+        id         TEXT NOT NULL,
+        name       TEXT NOT NULL,
+        sort_order INT NOT NULL DEFAULT 0,
+        PRIMARY KEY (user_id, skill, id)
+      )
+    `,
+  ]);
+});
+
+export async function saveAttempt(userId: number, attempt: Study4ParsedAttempt): Promise<number> {
+  const [row] = await sql`
+    INSERT INTO english_study4_attempts
+      (user_id, result_id, test_id, title, url, skill, score, total, band, duration, taken_at, kind)
+    VALUES
+      (${userId}, ${attempt.resultId}, ${attempt.testId}, ${attempt.title}, ${attempt.url}, ${attempt.skill},
+       ${attempt.score}, ${attempt.total}, ${attempt.band}, ${attempt.duration}, ${attempt.takenAt}, ${attempt.kind})
+    ON CONFLICT (user_id, result_id) DO UPDATE SET
+      title = EXCLUDED.title, url = EXCLUDED.url, skill = EXCLUDED.skill, score = EXCLUDED.score,
+      total = EXCLUDED.total, band = EXCLUDED.band, duration = EXCLUDED.duration,
+      taken_at = EXCLUDED.taken_at, kind = EXCLUDED.kind, imported_at = NOW()
+    RETURNING id
+  `;
+  const attemptId = row.id as number;
+  const qs = attempt.questions;
+  await sql`
+    INSERT INTO english_study4_answers
+      (attempt_id, number, part, qtype, question, user_answer, correct_answer, is_correct,
+       keywords, excerpt, explanation, location, mistake_type)
+    SELECT ${attemptId}, n, p, t, q, ua, ca, ok, kw::jsonb, ex, expl, loc, mt
+    FROM unnest(
+      ${qs.map((q) => q.number)}::int[],
+      ${qs.map((q) => q.part)}::int[],
+      ${qs.map((q) => q.qtype)}::text[],
+      ${qs.map((q) => q.question)}::text[],
+      ${qs.map((q) => q.userAnswer)}::text[],
+      ${qs.map((q) => q.correctAnswer)}::text[],
+      ${qs.map((q) => q.isCorrect)}::boolean[],
+      ${qs.map((q) => JSON.stringify(q.keywords))}::text[],
+      ${qs.map((q) => q.excerpt)}::text[],
+      ${qs.map((q) => q.explanation)}::text[],
+      ${qs.map((q) => q.location)}::text[],
+      ${qs.map(() => null)}::text[]
+    ) AS x(n, p, t, q, ua, ca, ok, kw, ex, expl, loc, mt)
+    ON CONFLICT (attempt_id, number) DO UPDATE SET
+      part = EXCLUDED.part, qtype = EXCLUDED.qtype, question = EXCLUDED.question,
+      user_answer = EXCLUDED.user_answer, correct_answer = EXCLUDED.correct_answer,
+      is_correct = EXCLUDED.is_correct, keywords = EXCLUDED.keywords, excerpt = EXCLUDED.excerpt,
+      explanation = EXCLUDED.explanation, location = EXCLUDED.location,
+      mistake_type = COALESCE(english_study4_answers.mistake_type, EXCLUDED.mistake_type)
+  `;
+  return attemptId;
+}
+
+export async function getOverview(userId: number): Promise<Omit<Study4Overview, "hasSession" | "mistakeTypes">> {
+  const [attemptRows, wrongRows, statRows, partRows] = await sql.transaction([
+    sql`
+      SELECT id, result_id, test_id, title, url, skill, score, total, band, duration,
+             to_char(taken_at, 'YYYY-MM-DD') AS taken_at, kind, imported_at
+      FROM english_study4_attempts WHERE user_id = ${userId}
+      ORDER BY COALESCE(taken_at, imported_at::date), imported_at
+    `,
+    sql`
+      SELECT ans.* FROM english_study4_answers ans
+      JOIN english_study4_attempts a ON a.id = ans.attempt_id
+      WHERE a.user_id = ${userId} AND NOT ans.is_correct
+      ORDER BY COALESCE(a.taken_at, a.imported_at::date) DESC, a.id DESC, ans.number
+    `,
+    sql`
+      SELECT a.skill, ans.qtype, COUNT(*)::int AS total, COUNT(*) FILTER (WHERE NOT ans.is_correct)::int AS wrong
+      FROM english_study4_answers ans
+      JOIN english_study4_attempts a ON a.id = ans.attempt_id
+      WHERE a.user_id = ${userId}
+      GROUP BY a.skill, ans.qtype
+    `,
+    sql`
+      SELECT ans.attempt_id, ans.part, COUNT(*) FILTER (WHERE ans.is_correct)::int AS correct, COUNT(*)::int AS total
+      FROM english_study4_answers ans
+      JOIN english_study4_attempts a ON a.id = ans.attempt_id
+      WHERE a.user_id = ${userId}
+      GROUP BY ans.attempt_id, ans.part
+    `,
+  ]);
+
+  return {
+    attempts: attemptRows.map((r) => ({
+      id: r.id as number,
+      resultId: Number(r.result_id),
+      testId: r.test_id as number,
+      title: r.title as string,
+      url: r.url as string,
+      skill: r.skill as Study4Attempt["skill"],
+      score: r.score as number,
+      total: r.total as number,
+      band: (r.band as number | null) ?? null,
+      duration: (r.duration as string | null) ?? null,
+      takenAt: (r.taken_at as string | null) ?? null,
+      kind: (r.kind as string | null) ?? null,
+      importedAt: new Date(r.imported_at as string).toISOString(),
+    })),
+    wrong: wrongRows.map((r) => ({
+      id: r.id as number,
+      attemptId: r.attempt_id as number,
+      number: r.number as number,
+      part: r.part as number,
+      qtype: r.qtype as string,
+      question: r.question as string,
+      userAnswer: r.user_answer as string,
+      correctAnswer: r.correct_answer as string,
+      isCorrect: false,
+      keywords: r.keywords as Study4WrongAnswer["keywords"],
+      excerpt: r.excerpt as string,
+      explanation: r.explanation as string,
+      location: r.location as string,
+      mistakeType: (r.mistake_type as Study4MistakeType | null) ?? null,
+      note: r.note as string,
+    })),
+    typeStats: statRows.map((r) => ({
+      skill: r.skill as Study4TypeStat["skill"],
+      qtype: r.qtype as string,
+      total: r.total as number,
+      wrong: r.wrong as number,
+    })),
+    partScores: partRows.map((r) => ({
+      attemptId: r.attempt_id as number,
+      part: r.part as number,
+      correct: r.correct as number,
+      total: r.total as number,
+    })),
+  };
+}
+
+export async function updateAnswer(
+  userId: number,
+  answerId: number,
+  patch: { mistakeType?: Study4MistakeType | null; note?: string },
+): Promise<boolean> {
+  const mistakeType = patch.mistakeType ?? null;
+  const rows = await sql`
+    UPDATE english_study4_answers ans SET
+      mistake_type = CASE WHEN ${patch.mistakeType !== undefined}::boolean THEN ${mistakeType}::text ELSE ans.mistake_type END,
+      note = COALESCE(${patch.note ?? null}::text, ans.note)
+    FROM english_study4_attempts a
+    WHERE ans.id = ${answerId} AND a.id = ans.attempt_id AND a.user_id = ${userId}
+      AND (
+        ${mistakeType}::text IS NULL
+        OR EXISTS (
+          SELECT 1 FROM english_study4_mistake_types mt
+          WHERE mt.user_id = ${userId} AND mt.skill = a.skill AND mt.id = ${mistakeType}::text
+        )
+      )
+    RETURNING ans.id
+  `;
+  return rows.length > 0;
+}
+
+export async function getImportedResultIds(userId: number): Promise<Set<number>> {
+  const rows = await sql`SELECT result_id FROM english_study4_attempts WHERE user_id = ${userId}`;
+  return new Set(rows.map((r) => Number(r.result_id)));
+}
+
+export async function deleteAttempt(userId: number, attemptId: number): Promise<void> {
+  await sql`DELETE FROM english_study4_attempts WHERE id = ${attemptId} AND user_id = ${userId}`;
+}
+
+const DEFAULT_NAMES = viMessages.English.Study4.mistakes as Record<string, string>;
+
+export async function ensureMistakeTypes(userId: number): Promise<void> {
+  const rows = await sql`SELECT DISTINCT skill FROM english_study4_mistake_types WHERE user_id = ${userId}`;
+  const seeded = new Set(rows.map((r) => r.skill as string));
+  for (const skill of Object.keys(STUDY4_DEFAULT_MISTAKE_TYPES) as Study4Skill[]) {
+    if (seeded.has(skill)) continue;
+    const ids = [...STUDY4_DEFAULT_MISTAKE_TYPES[skill]];
+    await sql`
+      INSERT INTO english_study4_mistake_types (user_id, skill, id, name, sort_order)
+      SELECT ${userId}, ${skill}, id, name, ord::int
+      FROM unnest(${ids}::text[], ${ids.map((id) => DEFAULT_NAMES[id] ?? id)}::text[]) WITH ORDINALITY AS x(id, name, ord)
+      ON CONFLICT DO NOTHING
+    `;
+  }
+}
+
+export async function getMistakeTypes(userId: number): Promise<Study4MistakeTypeDef[]> {
+  const rows = await sql`
+    SELECT mt.skill, mt.id, mt.name, mt.sort_order,
+      (SELECT COUNT(*)::int FROM english_study4_answers ans
+        JOIN english_study4_attempts a ON a.id = ans.attempt_id
+        WHERE a.user_id = mt.user_id AND a.skill = mt.skill AND ans.mistake_type = mt.id) AS usage
+    FROM english_study4_mistake_types mt
+    WHERE mt.user_id = ${userId}
+    ORDER BY mt.skill, mt.sort_order, mt.name
+  `;
+  return rows.map((r) => ({
+    skill: r.skill as Study4Skill,
+    id: r.id as string,
+    name: r.name as string,
+    sortOrder: r.sort_order as number,
+    usage: r.usage as number,
+  }));
+}
+
+export async function addMistakeType(userId: number, skill: Study4Skill, name: string): Promise<string> {
+  const id = `c${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+  await sql`
+    INSERT INTO english_study4_mistake_types (user_id, skill, id, name, sort_order)
+    SELECT ${userId}, ${skill}, ${id}, ${name}, COALESCE(MAX(sort_order), 0) + 1
+    FROM english_study4_mistake_types WHERE user_id = ${userId} AND skill = ${skill}
+  `;
+  return id;
+}
+
+export async function renameMistakeType(userId: number, skill: Study4Skill, id: string, name: string): Promise<boolean> {
+  const rows = await sql`
+    UPDATE english_study4_mistake_types SET name = ${name}
+    WHERE user_id = ${userId} AND skill = ${skill} AND id = ${id}
+    RETURNING id
+  `;
+  return rows.length > 0;
+}
+
+export async function reorderMistakeTypes(userId: number, skill: Study4Skill, ids: string[]): Promise<void> {
+  await sql`
+    UPDATE english_study4_mistake_types mt SET sort_order = x.ord::int
+    FROM unnest(${ids}::text[]) WITH ORDINALITY AS x(id, ord)
+    WHERE mt.user_id = ${userId} AND mt.skill = ${skill} AND mt.id = x.id
+  `;
+}
+
+export async function deleteMistakeType(userId: number, skill: Study4Skill, id: string): Promise<void> {
+  await sql.transaction([
+    sql`
+      UPDATE english_study4_answers ans SET mistake_type = NULL
+      FROM english_study4_attempts a
+      WHERE a.id = ans.attempt_id AND a.user_id = ${userId} AND a.skill = ${skill} AND ans.mistake_type = ${id}
+    `,
+    sql`DELETE FROM english_study4_mistake_types WHERE user_id = ${userId} AND skill = ${skill} AND id = ${id}`,
+  ]);
+}

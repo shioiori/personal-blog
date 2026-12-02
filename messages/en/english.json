@@ -9,7 +9,8 @@
             "import": "Import",
             "refresh": "Refresh data",
             "gapfill": "Gap-fill",
-            "listen": "Listen"
+            "listen": "Listen",
+            "results": "Test results"
         },
         "Common": {
             "cancel": "Cancel",
@@ -341,6 +342,160 @@
             "wrongList": "Words to review",
             "retryWrong": "Retry wrong ones",
             "newQuiz": "New quiz"
+        },
+        "Study4": {
+            "urlPlaceholder": "Paste a study4 result link (…/results/…/details/)",
+            "import": "Import",
+            "imported": "Imported {questions} questions, {wrong} wrong.",
+            "reading": "Reading",
+            "listening": "Listening",
+            "passageLabel": "Passage {n}",
+            "partLabel": "Part {n}",
+            "emptySheet": "No wrong answers yet.",
+            "deleteAttempt": "Delete test",
+            "deleteConfirm": "Delete \"{title}\" and all of its notes?",
+            "errors": {
+                "invalidUrl": "Invalid link. It should look like study4.com/tests/…/results/…",
+                "noSession": "No study4 session yet. Paste your sessionid cookie.",
+                "sessionExpired": "Your study4 session expired. Paste a new sessionid cookie.",
+                "fetchFailed": "Couldn't load the study4 page.",
+                "parseFailed": "Couldn't read any questions from this page.",
+                "serverError": "Something went wrong, please try again.",
+                "exists": "This result already exists."
+            },
+            "session": {
+                "button": "study4 session",
+                "missing": "No study4 session yet — click \"study4 session\" to add one before importing.",
+                "title": "study4 session",
+                "description": "study4 results are only visible when signed in, so your sessionid cookie is needed. It's saved so you won't be asked again.",
+                "steps": [
+                    "Open study4.com in your browser (signed in).",
+                    "Press F12 → Application tab → Cookies → https://study4.com.",
+                    "Copy the value of the sessionid cookie and paste it below."
+                ],
+                "placeholder": "sessionid value",
+                "save": "Save"
+            },
+            "columns": {
+                "test": "Test",
+                "date": "Date",
+                "passage": "Passage",
+                "part": "Part",
+                "number": "Q",
+                "qtype": "Question type",
+                "question": "Question",
+                "yours": "Your answer",
+                "correct": "Correct answer",
+                "location": "Location",
+                "keywords": "Keywords",
+                "mistake": "Mistake type",
+                "note": "Note",
+                "excerpt": "Answer excerpt",
+                "explanation": "Explanation",
+                "passagePart": "Passage / Part"
+            },
+            "stats": {
+                "sheet": {
+                    "reading": "Reading stats",
+                    "listening": "Listening stats"
+                },
+                "byType": "By question type",
+                "byMistake": "By mistake type",
+                "byTest": "By test (over time)",
+                "byPart": "By part",
+                "noData": "No data yet.",
+                "correct": "Correct",
+                "wrong": "Wrong",
+                "total": "Total",
+                "accuracy": "Accuracy",
+                "score": "Score",
+                "band": "Band",
+                "duration": "Time",
+                "part": "Passage / Part",
+                "bandChart": "Band over time",
+                "byPassage": "By passage",
+                "count": "Count",
+                "kind": "Type"
+            },
+            "mistakes": {
+                "spelling": "Spelling",
+                "plural": "Singular / plural",
+                "wordLimit": "Over word limit",
+                "blank": "Left blank",
+                "ngConfusion": "NOT GIVEN ↔ FALSE/NO",
+                "keyword": "Missed keyword / paraphrase",
+                "wordMatch": "Same word, different meaning",
+                "partialMatch": "Only partly matches",
+                "qualifier": "Qualifier trap (all/some/only/always…)",
+                "comparison": "Comparison / degree trap",
+                "tense": "Time / tense trap",
+                "causeEffect": "Cause ↔ effect reversed",
+                "negation": "Negation trap",
+                "opinion": "Whose opinion (writer vs others)",
+                "mishearDetail": "Misheard number / date / spelled name",
+                "paraphrase": "Missed the paraphrase",
+                "heardNotAnswer": "Heard the word, not the answer",
+                "selfCorrection": "Speaker corrected / changed mind",
+                "rejectedOption": "Option mentioned then ruled out",
+                "wrongSpeaker": "Wrong speaker",
+                "lostAudio": "Lost place in audio",
+                "misunderstood": "Misunderstood",
+                "time": "Out of time / guessed",
+                "other": "Other",
+                "unclassified": "Unclassified"
+            },
+            "columnsToggle": "Columns",
+            "sync": "Fetch all",
+            "syncing": "Importing {done}/{total}…",
+            "synced": "Added {added}, skipped {existing} already imported, {failed} failed.",
+            "views": {
+                "sheet": "Sheet",
+                "stats": "Statistics"
+            },
+            "filters": {
+                "allTests": "All tests",
+                "allTypes": "All question types"
+            },
+            "band": {
+                "all": "All",
+                "days": "{n} days",
+                "recent": "{n} tests",
+                "allTests": "All tests",
+                "kind": {
+                    "all": "All",
+                    "full": "Full test",
+                    "practice": "Practice"
+                },
+                "noBand": "No band data (only full tests have a band).",
+                "prev": "Prev",
+                "next": "Next",
+                "page": "Page {page}/{pages}",
+                "practice": "Count practice",
+                "retakes": "Count retakes",
+                "combined": "Combined {parts}",
+                "notCounted": "Not counted in the chart (retake)",
+                "tiles": {
+                    "avg": "Average band",
+                    "max": "Highest band",
+                    "min": "Lowest band",
+                    "minutes": "Study time (min)",
+                    "fullCount": "Tests (excl. practice)",
+                    "withPractice": "Tests (incl. practice)"
+                }
+            },
+            "mistakeTypes": {
+                "button": "Mistake types",
+                "title": "Mistake types",
+                "description": "Separate mistake-type lists for Reading and Listening. The order here is the order in the dropdown and statistics.",
+                "add": "Add",
+                "newPlaceholder": "New mistake type",
+                "usage": "Answers using it",
+                "up": "Up",
+                "down": "Down",
+                "delete": "Delete",
+                "deleteConfirm": "Delete mistake type \"{name}\"?",
+                "deleteUsed": "Delete mistake type \"{name}\"? {count} answers using it will become Unclassified."
+            }
         }
     }
 }

@@ -14,15 +14,16 @@ import { GapFillTab } from '@/src/components/english/gapfill/GapFillTab'
 import { WritingTab } from '@/src/components/english/writing/WritingTab'
 import { EssayTab } from '@/src/components/english/essay/EssayTab'
 import { ListenTab } from '@/src/components/english/listen/ListenTab'
+import { Study4Tab } from '@/src/components/english/study4/Study4Tab'
 import { FloatingLookupBox } from '@/src/components/english/lookup/FloatingLookupBox'
-import { BookOpen, RotateCcw, Upload, PenLine, NotebookPen, GraduationCap, Headphones } from 'lucide-react'
+import { BookOpen, RotateCcw, Upload, PenLine, NotebookPen, GraduationCap, Headphones, ClipboardCheck } from 'lucide-react'
 import { EnglishProvider } from '@/src/context/english'
 import { EnglishLookupProvider } from '@/src/context/englishLookup'
 import { useTranslations } from 'next-intl'
 import { useEffect, useRef, useState } from 'react'
 import { useListenPlayer } from '@/src/context/listenPlayer'
 
-const TABS = ['study', 'listen', 'review', 'writing', 'essay', 'import', 'gacha', 'gapfill']
+const TABS = ['study', 'listen', 'review', 'writing', 'essay', 'import', 'gacha', 'gapfill', 'results']
 
 export default function Page() {
   const t = useTranslations('English.Tabs')
@@ -82,6 +83,10 @@ export default function Page() {
                 <PenLine className="h-4 w-4" />
                 {t('gapfill')}
               </TabsTrigger>
+              <TabsTrigger value="results" className="flex items-center gap-2 whitespace-nowrap">
+                <ClipboardCheck className="h-4 w-4" />
+                {t('results')}
+              </TabsTrigger>
             </TabsList>
             </div>
             <RefreshDataButton />
@@ -113,6 +118,10 @@ export default function Page() {
 
           <TabsContent value="gapfill">
             <GapFillTab />
+          </TabsContent>
+
+          <TabsContent value="results">
+            <Study4Tab />
           </TabsContent>
         </Tabs>
         <FloatingLookupBox />

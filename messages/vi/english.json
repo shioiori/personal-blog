@@ -9,7 +9,8 @@
             "import": "Import",
             "refresh": "Làm mới dữ liệu",
             "gapfill": "Điền từ",
-            "listen": "Nghe"
+            "listen": "Nghe",
+            "results": "Kết quả thi"
         },
         "Common": {
             "cancel": "Huỷ",
@@ -341,6 +342,160 @@
             "wrongList": "Từ cần ôn lại",
             "retryWrong": "Làm lại câu sai",
             "newQuiz": "Làm bài mới"
+        },
+        "Study4": {
+            "urlPlaceholder": "Dán link kết quả study4 (…/results/…/details/)",
+            "import": "Import",
+            "imported": "Đã import {questions} câu, {wrong} câu sai.",
+            "reading": "Reading",
+            "listening": "Listening",
+            "passageLabel": "Passage {n}",
+            "partLabel": "Part {n}",
+            "emptySheet": "Chưa có câu sai nào.",
+            "deleteAttempt": "Xoá bài thi",
+            "deleteConfirm": "Xoá bài \"{title}\" cùng toàn bộ ghi chú của nó?",
+            "errors": {
+                "invalidUrl": "Link không hợp lệ. Cần link dạng study4.com/tests/…/results/…",
+                "noSession": "Chưa có phiên đăng nhập study4. Hãy dán cookie sessionid.",
+                "sessionExpired": "Phiên study4 đã hết hạn. Hãy dán cookie sessionid mới.",
+                "fetchFailed": "Không tải được trang study4.",
+                "parseFailed": "Không đọc được câu hỏi từ trang này.",
+                "serverError": "Có lỗi xảy ra, thử lại sau.",
+                "exists": "Bài này đã tồn tại."
+            },
+            "session": {
+                "button": "Phiên study4",
+                "missing": "Chưa có phiên study4 — bấm \"Phiên study4\" để thêm trước khi import.",
+                "title": "Phiên đăng nhập study4",
+                "description": "Kết quả thi study4 chỉ xem được khi đã đăng nhập, nên cần cookie sessionid của bạn. Cookie được lưu lại để lần sau không phải nhập nữa.",
+                "steps": [
+                    "Mở study4.com trên trình duyệt (đã đăng nhập).",
+                    "Nhấn F12 → tab Application → Cookies → https://study4.com.",
+                    "Copy giá trị của cookie sessionid và dán vào ô dưới."
+                ],
+                "placeholder": "Giá trị sessionid",
+                "save": "Lưu"
+            },
+            "columns": {
+                "test": "Đề",
+                "date": "Ngày làm",
+                "passage": "Passage",
+                "part": "Part",
+                "number": "Câu",
+                "qtype": "Dạng câu",
+                "question": "Câu hỏi",
+                "yours": "Bạn chọn",
+                "correct": "Đáp án đúng",
+                "location": "Vị trí",
+                "keywords": "Keywords",
+                "mistake": "Loại lỗi",
+                "note": "Ghi chú",
+                "excerpt": "Trích đoạn chứa đáp án",
+                "explanation": "Giải thích",
+                "passagePart": "Passage / Part"
+            },
+            "stats": {
+                "sheet": {
+                    "reading": "Thống kê Reading",
+                    "listening": "Thống kê Listening"
+                },
+                "byType": "Theo dạng câu",
+                "byMistake": "Theo loại lỗi",
+                "byTest": "Theo đề (theo thời gian)",
+                "byPart": "Theo Part",
+                "noData": "Chưa có dữ liệu.",
+                "correct": "Đúng",
+                "wrong": "Sai",
+                "total": "Tổng",
+                "accuracy": "Độ chính xác",
+                "score": "Điểm",
+                "band": "Band",
+                "duration": "Thời gian",
+                "part": "Passage / Part",
+                "bandChart": "Band theo thời gian",
+                "byPassage": "Theo Passage",
+                "count": "Số lần",
+                "kind": "Loại bài"
+            },
+            "mistakes": {
+                "spelling": "Sai chính tả",
+                "plural": "Số ít / số nhiều",
+                "wordLimit": "Quá số từ",
+                "blank": "Bỏ trống",
+                "ngConfusion": "Nhầm NOT GIVEN ↔ FALSE/NO",
+                "keyword": "Bỏ lỡ keyword / paraphrase",
+                "wordMatch": "Bẫy từ giống bài, khác nghĩa",
+                "partialMatch": "Chỉ khớp một phần câu",
+                "qualifier": "Bẫy từ giới hạn (all/some/only/always…)",
+                "comparison": "Bẫy so sánh / mức độ",
+                "tense": "Bẫy thời gian / thì",
+                "causeEffect": "Đảo nguyên nhân ↔ kết quả",
+                "negation": "Bẫy phủ định",
+                "opinion": "Nhầm ý kiến của ai (tác giả vs người khác)",
+                "mishearDetail": "Nghe nhầm số / ngày / tên đánh vần",
+                "paraphrase": "Không nhận ra paraphrase",
+                "heardNotAnswer": "Nghe được từ nhưng không phải đáp án",
+                "selfCorrection": "Người nói tự sửa / đổi ý",
+                "rejectedOption": "Đáp án được nhắc rồi bị loại",
+                "wrongSpeaker": "Nhầm người nói",
+                "lostAudio": "Mất dấu audio",
+                "misunderstood": "Hiểu sai nội dung",
+                "time": "Hết giờ / đoán",
+                "other": "Khác",
+                "unclassified": "Chưa phân loại"
+            },
+            "columnsToggle": "Cột",
+            "sync": "Lấy tất cả",
+            "syncing": "Đang import {done}/{total}…",
+            "synced": "Đã thêm {added} bài, bỏ qua {existing} bài đã có, lỗi {failed} bài.",
+            "views": {
+                "sheet": "Sheet",
+                "stats": "Thống kê"
+            },
+            "filters": {
+                "allTests": "Tất cả đề",
+                "allTypes": "Tất cả dạng câu"
+            },
+            "band": {
+                "all": "Tất cả",
+                "days": "{n} ngày",
+                "recent": "{n} bài",
+                "allTests": "Tất cả bài",
+                "kind": {
+                    "all": "Tất cả",
+                    "full": "Full test",
+                    "practice": "Luyện tập"
+                },
+                "noBand": "Không có dữ liệu band (chỉ full test mới có band).",
+                "prev": "Trước",
+                "next": "Sau",
+                "page": "Trang {page}/{pages}",
+                "practice": "Tính điểm luyện tập",
+                "retakes": "Tính điểm làm lại",
+                "combined": "Gộp {parts}",
+                "notCounted": "Không tính vào biểu đồ (làm lại)",
+                "tiles": {
+                    "avg": "Band trung bình",
+                    "max": "Band cao nhất",
+                    "min": "Band thấp nhất",
+                    "minutes": "Thời gian ôn (phút)",
+                    "fullCount": "Số đề (không tính practice)",
+                    "withPractice": "Số đề (có tính practice)"
+                }
+            },
+            "mistakeTypes": {
+                "button": "Loại lỗi",
+                "title": "Loại lỗi",
+                "description": "Danh sách loại lỗi riêng cho Reading và Listening. Thứ tự ở đây là thứ tự trong dropdown và thống kê.",
+                "add": "Thêm",
+                "newPlaceholder": "Tên loại lỗi mới",
+                "usage": "Số câu đang dùng",
+                "up": "Lên",
+                "down": "Xuống",
+                "delete": "Xoá",
+                "deleteConfirm": "Xoá loại lỗi \"{name}\"?",
+                "deleteUsed": "Xoá loại lỗi \"{name}\"? {count} câu đang dùng sẽ chuyển về Chưa phân loại."
+            }
         }
     }
 }
