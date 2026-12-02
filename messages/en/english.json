@@ -27,6 +27,7 @@
             "synonyms": "Synonyms:",
             "antonyms": "Antonyms:",
             "relatedWords": "Related words:",
+            "wordGroups": "Word groups:",
             "autoFill": "Auto-fill missing",
             "noWordsYet": "No words yet.",
             "also": "also"
@@ -54,6 +55,8 @@
             "addTitle": "Add new word",
             "edit": "Edit",
             "delete": "Delete",
+            "removeFromGroup": "Remove from group \"{name}\"",
+            "removeFromGroupFailed": "Could not remove from group",
             "word": "Word / phrase",
             "altSpelling": "Alternative spelling",
             "sourceUrl": "Source",

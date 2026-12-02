@@ -130,6 +130,7 @@ export function EditWordModal({ open, word, onClose, onDelete, startInEditMode, 
   const [altSpelling, setAltSpelling] = useState("");
   const [sourceUrl, setSourceUrl] = useState("");
   const [selectedGroupIds, setSelectedGroupIds] = useState<Set<number>>(new Set());
+  const [removingGroupIds, setRemovingGroupIds] = useState<Set<number>>(new Set());
   const [newCategoryDraft, setNewCategoryDraft] = useState("");
   const [creatingCategory, setCreatingCategory] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -214,6 +215,32 @@ export function EditWordModal({ open, word, onClose, onDelete, startInEditMode, 
       else next.add(id);
       return next;
     });
+  }
+
+  // Removes the word from a group straight from the read-only view, without
+  // going through edit mode. The new membership is written into `detail` so
+  // `base` stays in sync (cancelling a later edit won't bring the group back).
+  async function handleQuickRemoveGroup(groupId: number) {
+    if (!word || !base || detailPending || groupId === sourceGroupId) return;
+    setRemovingGroupIds((prev) => new Set(prev).add(groupId));
+    try {
+      const res = await fetch(`/api/english/groups/${groupId}/words`, {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ wordId: word.id }),
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      setDetail({ ...base, groupIds: (base.groupIds ?? []).filter((id) => id !== groupId) });
+      await Promise.all([refetchGroups(), refetchWords()]);
+    } catch {
+      toast.error(t("EditWord.removeFromGroupFailed"));
+    } finally {
+      setRemovingGroupIds((prev) => {
+        const next = new Set(prev);
+        next.delete(groupId);
+        return next;
+      });
+    }
   }
 
   async function handleCreateCategory() {
@@ -575,7 +602,7 @@ export function EditWordModal({ open, word, onClose, onDelete, startInEditMode, 
       setOriginWordId(null);
       setOriginBaseline(null);
 
-      const oldGroupIds = new Set(word?.groupIds ?? []);
+      const oldGroupIds = new Set(base?.groupIds ?? []);
       const effectiveSelected = new Set(selectedGroupIds);
       if (sourceGroupId) effectiveSelected.add(sourceGroupId); // locked on, see sourceGroupId above
       const added = [...effectiveSelected].filter((id) => !oldGroupIds.has(id));
@@ -664,6 +691,30 @@ export function EditWordModal({ open, word, onClose, onDelete, startInEditMode, 
             <div className="space-y-4">
               <WordSenseList senses={senses} allWords={allWords} onOpenWord={onOpenWord} />
               <RelatedWordChips relatedWords={relatedWordsText} allWords={allWords} onOpenWord={onOpenWord ?? (() => {})} />
+              {groups.some((g) => selectedGroupIds.has(g.id)) && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-xs text-muted-foreground">{t("Common.wordGroups")}</span>
+                  {groups
+                    .filter((g) => selectedGroupIds.has(g.id))
+                    .map((g) => (
+                      <span key={g.id} className="inline-flex items-center gap-0.5 pl-2 pr-1 py-0.5 rounded-full text-xs bg-primary/10 text-primary">
+                        {g.name}
+                        {g.id !== sourceGroupId && (
+                          <button
+                            type="button"
+                            onClick={() => handleQuickRemoveGroup(g.id)}
+                            disabled={detailPending || removingGroupIds.has(g.id)}
+                            title={t("EditWord.removeFromGroup", { name: g.name })}
+                            aria-label={t("EditWord.removeFromGroup", { name: g.name })}
+                            className="rounded-full p-0.5 hover:bg-primary/20 disabled:opacity-50"
+                          >
+                            <X className="w-3 h-3" />
+                          </button>
+                        )}
+                      </span>
+                    ))}
+                </div>
+              )}
               {word.sourceUrl && (
                 <p className="text-xs text-muted-foreground truncate">
                   {t("EditWord.sourceUrl")}:{" "}

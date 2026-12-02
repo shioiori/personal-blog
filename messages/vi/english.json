@@ -27,6 +27,7 @@
             "synonyms": "Đồng nghĩa:",
             "antonyms": "Trái nghĩa:",
             "relatedWords": "Từ liên quan:",
+            "wordGroups": "Nhóm từ:",
             "autoFill": "Tự động điền còn thiếu",
             "noWordsYet": "Chưa có từ nào.",
             "also": "also"
@@ -54,6 +55,8 @@
             "addTitle": "Thêm từ mới",
             "edit": "Sửa",
             "delete": "Xoá",
+            "removeFromGroup": "Bỏ khỏi nhóm \"{name}\"",
+            "removeFromGroupFailed": "Không bỏ khỏi nhóm được",
             "word": "Từ / cụm từ",
             "altSpelling": "Cách viết khác",
             "sourceUrl": "Nguồn",
