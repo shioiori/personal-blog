@@ -69,7 +69,7 @@ export function QuizTab() {
           questions={questions}
           answers={answers}
           graded={session.graded}
-          onRetry={wrong.length > 0 ? () => start(wrong.map((q) => q.word), false, 0) : undefined}
+          onRetry={wrong.length > 0 ? () => start(wrong.map((q) => ({ ...q.word, senses: [q.sense] })), false, 0) : undefined}
           onNew={() => setSession(null)}
         />
       );
