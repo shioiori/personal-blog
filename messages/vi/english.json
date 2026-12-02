@@ -116,7 +116,8 @@
             "summaryEasy": "Dễ: {count}",
             "restart": "Ôn lại từ đầu",
             "mode_flashcard": "Flashcard",
-            "mode_quiz": "Trắc nghiệm"
+            "mode_quiz": "Trắc nghiệm",
+            "mode_forecast": "Thống kê"
         },
         "Settings": {
             "forecast": "Số từ cần ôn 7 ngày tới",

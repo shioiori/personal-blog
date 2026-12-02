@@ -5,8 +5,9 @@ import { useTranslations } from "next-intl";
 import { Button } from "@/src/components/ui/Button";
 import { FlashcardTab } from "./FlashcardTab";
 import { QuizTab } from "../quiz/QuizTab";
+import { DueForecastChart } from "./DueForecastChart";
 
-const MODES = ["flashcard", "quiz"] as const;
+const MODES = ["flashcard", "quiz", "forecast"] as const;
 type Mode = (typeof MODES)[number];
 const STORAGE_KEY = "english-review-mode";
 
@@ -31,7 +32,7 @@ export function ReviewTab() {
   return (
     <div className="space-y-4">
       <div className="flex justify-center">
-        <div className="grid grid-cols-2 gap-1 rounded-md border border-border p-0.5 w-64">
+        <div className="grid grid-cols-3 gap-1 rounded-md border border-border p-0.5 w-80">
           {MODES.map((m) => (
             <Button key={m} size="sm" variant={mode === m ? "default" : "ghost"} className="h-8" onClick={() => changeMode(m)}>
               {t(`Review.mode_${m}`)}
@@ -39,7 +40,12 @@ export function ReviewTab() {
           ))}
         </div>
       </div>
-      {mode === "flashcard" ? <FlashcardTab /> : <QuizTab />}
+      {mode === "flashcard" ? <FlashcardTab /> : mode === "quiz" ? <QuizTab /> : (
+        <div className="max-w-2xl mx-auto px-4 sm:px-0">
+          <p className="text-sm font-medium mb-2">{t("Settings.forecast")}</p>
+          <DueForecastChart />
+        </div>
+      )}
     </div>
   );
 }

@@ -7,7 +7,6 @@ import type { EnglishWord } from "@/src/declaration/english";
 import { useEnglishStudy } from "@/src/context/english";
 import { Button } from "@/src/components/ui/Button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/src/components/ui/Select";
-import { DueForecastChart } from "./DueForecastChart";
 import { usePagedList } from "../shared/usePagedList";
 import { Pagination } from "../shared/Pagination";
 
@@ -118,11 +117,6 @@ export function FlashcardSettingsTab({
 
   return (
     <div className="space-y-6">
-      <div>
-        <p className="text-sm font-medium mb-2">{t("Settings.forecast")}</p>
-        <DueForecastChart />
-      </div>
-
       <div>
         <p className="text-xs text-muted-foreground mb-4">
           {t("Settings.savedLocally")}

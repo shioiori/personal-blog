@@ -116,7 +116,8 @@
             "summaryEasy": "Easy: {count}",
             "restart": "Review again from the start",
             "mode_flashcard": "Flashcard",
-            "mode_quiz": "Quiz"
+            "mode_quiz": "Quiz",
+            "mode_forecast": "Statistics"
         },
         "Settings": {
             "forecast": "Words due in the next 7 days",
