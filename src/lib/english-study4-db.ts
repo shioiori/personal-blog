@@ -230,27 +230,6 @@ export async function updateAnswer(
   return rows.length > 0;
 }
 
-export async function updateMistakeTypes(
-  userId: number,
-  items: { id: number; mistakeType: Study4MistakeType | null }[],
-): Promise<number> {
-  const rows = await sql`
-    UPDATE english_study4_answers ans SET mistake_type = x.mt
-    FROM unnest(${items.map((i) => i.id)}::int[], ${items.map((i) => i.mistakeType)}::text[]) AS x(id, mt),
-         english_study4_attempts a
-    WHERE ans.id = x.id AND a.id = ans.attempt_id AND a.user_id = ${userId}
-      AND (
-        x.mt IS NULL
-        OR EXISTS (
-          SELECT 1 FROM english_study4_mistake_types mt
-          WHERE mt.user_id = ${userId} AND mt.skill = a.skill AND mt.id = x.mt
-        )
-      )
-    RETURNING ans.id
-  `;
-  return rows.length;
-}
-
 export async function getImportedIds(userId: number, source: Study4Source): Promise<Set<string>> {
   const rows = await sql`SELECT external_id FROM english_study4_attempts WHERE user_id = ${userId} AND source = ${source}`;
   return new Set(rows.map((r) => r.external_id as string));
@@ -296,40 +275,29 @@ export async function getMistakeTypes(userId: number): Promise<Study4MistakeType
   }));
 }
 
-export async function addMistakeType(userId: number, skill: Study4Skill, name: string): Promise<string> {
-  const id = `c${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
-  await sql`
-    INSERT INTO english_study4_mistake_types (user_id, skill, id, name, sort_order)
-    SELECT ${userId}, ${skill}, ${id}, ${name}, COALESCE(MAX(sort_order), 0) + 1
-    FROM english_study4_mistake_types WHERE user_id = ${userId} AND skill = ${skill}
-  `;
-  return id;
-}
-
-export async function renameMistakeType(userId: number, skill: Study4Skill, id: string, name: string): Promise<boolean> {
-  const rows = await sql`
-    UPDATE english_study4_mistake_types SET name = ${name}
-    WHERE user_id = ${userId} AND skill = ${skill} AND id = ${id}
-    RETURNING id
-  `;
-  return rows.length > 0;
-}
-
-export async function reorderMistakeTypes(userId: number, skill: Study4Skill, ids: string[]): Promise<void> {
-  await sql`
-    UPDATE english_study4_mistake_types mt SET sort_order = x.ord::int
-    FROM unnest(${ids}::text[]) WITH ORDINALITY AS x(id, ord)
-    WHERE mt.user_id = ${userId} AND mt.skill = ${skill} AND mt.id = x.id
-  `;
-}
-
-export async function deleteMistakeType(userId: number, skill: Study4Skill, id: string): Promise<void> {
-  await sql.transaction([
-    sql`
-      UPDATE english_study4_answers ans SET mistake_type = NULL
-      FROM english_study4_attempts a
-      WHERE a.id = ans.attempt_id AND a.user_id = ${userId} AND a.skill = ${skill} AND ans.mistake_type = ${id}
-    `,
-    sql`DELETE FROM english_study4_mistake_types WHERE user_id = ${userId} AND skill = ${skill} AND id = ${id}`,
-  ]);
+export async function saveMistakeTypes(userId: number, lists: Partial<Record<Study4Skill, { id?: string; name: string }[]>>): Promise<void> {
+  const stamp = `c${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+  const queries = Object.entries(lists).flatMap(([skill, items]) => {
+    const ids = items!.map((item, i) => item.id || `${stamp}${i}`);
+    const names = items!.map((i) => i.name);
+    return [
+      sql`
+        UPDATE english_study4_answers ans SET mistake_type = NULL
+        FROM english_study4_attempts a
+        WHERE a.id = ans.attempt_id AND a.user_id = ${userId} AND a.skill = ${skill}
+          AND ans.mistake_type IS NOT NULL AND NOT (ans.mistake_type = ANY(${ids}::text[]))
+      `,
+      sql`
+        DELETE FROM english_study4_mistake_types
+        WHERE user_id = ${userId} AND skill = ${skill} AND NOT (id = ANY(${ids}::text[]))
+      `,
+      sql`
+        INSERT INTO english_study4_mistake_types (user_id, skill, id, name, sort_order)
+        SELECT ${userId}, ${skill}, x.id, x.name, x.ord::int
+        FROM unnest(${ids}::text[], ${names}::text[]) WITH ORDINALITY AS x(id, name, ord)
+        ON CONFLICT (user_id, skill, id) DO UPDATE SET name = EXCLUDED.name, sort_order = EXCLUDED.sort_order
+      `,
+    ];
+  });
+  if (queries.length) await sql.transaction(queries);
 }

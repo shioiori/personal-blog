@@ -347,8 +347,6 @@
             "newQuiz": "Làm bài mới"
         },
         "Study4": {
-            "urlPlaceholder": "Dán link kết quả study4 (…/results/…)",
-            "import": "Import",
             "reading": "Reading",
             "listening": "Listening",
             "passageLabel": "Passage {n}",
@@ -357,10 +355,7 @@
             "deleteAttempt": "Xoá bài thi",
             "deleteConfirm": "Xoá bài \"{title}\" cùng toàn bộ ghi chú của nó?",
             "errors": {
-                "invalidUrl": "Link không hợp lệ. Cần link kết quả study4 (study4.com/tests/…/results/…).",
-                "serverError": "Có lỗi xảy ra, thử lại sau.",
-                "useBookmarklet": "study4 chặn server tải kết quả. Hãy mở trang kết quả trên study4 rồi bấm bookmarklet.",
-                "dolUnsupported": "Chưa hỗ trợ nhập bài DOL, sẽ có bookmarklet cho DOL sau."
+                "serverError": "Có lỗi xảy ra, thử lại sau."
             },
             "bridge": {
                 "button": "Bookmarklet",
@@ -485,11 +480,9 @@
                 "up": "Lên",
                 "down": "Xuống",
                 "delete": "Xoá",
-                "deleteConfirm": "Xoá loại lỗi \"{name}\"?",
-                "deleteUsed": "Xoá loại lỗi \"{name}\"? {count} câu đang dùng sẽ chuyển về Chưa phân loại."
-            },
-            "saveMistakes": "Lưu loại lỗi ({n})",
-            "mistakesSaved": "Đã lưu {n} loại lỗi."
+                "deleteUsed": "Xoá loại lỗi \"{name}\"? {count} câu đang dùng sẽ chuyển về Chưa phân loại.",
+                "save": "Lưu"
+            }
         }
     }
 }

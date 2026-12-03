@@ -8,12 +8,6 @@ export type Study4Source = (typeof STUDY4_SOURCES)[number];
 
 export const isStudy4Source = (v: unknown): v is Study4Source => STUDY4_SOURCES.includes(v as Study4Source);
 
-export function detectStudy4Source(url: string): Study4Source | null {
-  if (/study4\.com\/tests\/\d+\/[^/?#]+\/results\/\d+/i.test(url)) return "study4";
-  if (/dolenglish\.vn\/.*test-result\/[0-9a-f]{24}/i.test(url)) return "dol";
-  return null;
-}
-
 export const STUDY4_DEFAULT_MISTAKE_TYPES = {
   reading: [
     "spelling",

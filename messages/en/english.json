@@ -347,8 +347,6 @@
             "newQuiz": "New quiz"
         },
         "Study4": {
-            "urlPlaceholder": "Paste a study4 result link (…/results/…)",
-            "import": "Import",
             "reading": "Reading",
             "listening": "Listening",
             "passageLabel": "Passage {n}",
@@ -357,10 +355,7 @@
             "deleteAttempt": "Delete test",
             "deleteConfirm": "Delete \"{title}\" and all of its notes?",
             "errors": {
-                "invalidUrl": "Invalid link. Use a study4 result link (study4.com/tests/…/results/…).",
-                "serverError": "Something went wrong, please try again.",
-                "useBookmarklet": "study4 blocks the server from loading results. Open the result page on study4 and click the bookmarklet.",
-                "dolUnsupported": "Importing DOL results isn't supported yet; a DOL bookmarklet will come later."
+                "serverError": "Something went wrong, please try again."
             },
             "bridge": {
                 "button": "Bookmarklet",
@@ -485,11 +480,9 @@
                 "up": "Up",
                 "down": "Down",
                 "delete": "Delete",
-                "deleteConfirm": "Delete mistake type \"{name}\"?",
-                "deleteUsed": "Delete mistake type \"{name}\"? {count} answers using it will become Unclassified."
-            },
-            "saveMistakes": "Save mistake types ({n})",
-            "mistakesSaved": "Saved {n} mistake types."
+                "deleteUsed": "Delete mistake type \"{name}\"? {count} answers using it will become Unclassified.",
+                "save": "Save"
+            }
         }
     }
 }
