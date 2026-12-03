@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getUserId, unauthorized } from "@/src/lib/auth";
 import { ensureStudy4Tables, reorderMistakeTypes } from "@/src/lib/english-study4-db";
 import { isStudy4Skill as isSkill } from "@/src/declaration/study4";
+import { logError } from "@/src/lib/logger";
 
 export async function PUT(req: NextRequest) {
   const userId = await getUserId();
@@ -15,7 +16,7 @@ export async function PUT(req: NextRequest) {
     await reorderMistakeTypes(userId, skill, ids);
     return NextResponse.json({ ok: true });
   } catch (e) {
-    console.error("[PUT english/study4/mistake-types/order error]", e);
+    logError("PUT english/study4/mistake-types/order", e);
     return NextResponse.json({ error: "db error" }, { status: 500 });
   }
 }

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { ensureEnglishTables } from "@/src/lib/english-db";
 import { ensureWritingTables, upsertWritingGrade } from "@/src/lib/english-writing-db";
 import { getCurrentUser, isPremium, unauthorized } from "@/src/lib/auth";
+import { logError } from "@/src/lib/logger";
 
 // Direct grade submission — used for the "forget" path (user picked ✗ on
 // the Vietnamese-meaning prompt), which skips straight to grading without
@@ -23,7 +24,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: true });
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
-    console.error("[POST english/writing/grade error]", msg);
+    logError("POST english/writing/grade", e);
     return NextResponse.json({ error: msg }, { status: 500 });
   }
 }

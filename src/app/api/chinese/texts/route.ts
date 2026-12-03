@@ -7,6 +7,7 @@ import {
   updateChineseUserText,
 } from "@/src/lib/chinese-db";
 import { getUserId, unauthorized } from "@/src/lib/auth";
+import { logError } from "@/src/lib/logger";
 
 export async function GET() {
   const userId = await getUserId();
@@ -16,7 +17,7 @@ export async function GET() {
     const texts = await getChineseUserTexts(userId);
     return NextResponse.json({ texts });
   } catch (e) {
-    console.error(e);
+    logError("GET chinese/texts", e);
     return NextResponse.json({ error: "server_error" }, { status: 500 });
   }
 }
@@ -36,7 +37,7 @@ export async function POST(req: NextRequest) {
     const item = await saveChineseUserText(userId, normalizedText, normalizedTitle);
     return NextResponse.json({ item });
   } catch (e) {
-    console.error(e);
+    logError("POST chinese/texts", e);
     return NextResponse.json({ error: "server_error" }, { status: 500 });
   }
 }
@@ -62,7 +63,7 @@ export async function PUT(req: NextRequest) {
     if (!item) return NextResponse.json({ error: "not_found" }, { status: 404 });
     return NextResponse.json({ item });
   } catch (e) {
-    console.error(e);
+    logError("PUT chinese/texts", e);
     return NextResponse.json({ error: "server_error" }, { status: 500 });
   }
 }
@@ -78,7 +79,7 @@ export async function DELETE(req: NextRequest) {
     await deleteChineseUserText(userId, id);
     return NextResponse.json({ ok: true });
   } catch (e) {
-    console.error(e);
+    logError("DELETE chinese/texts", e);
     return NextResponse.json({ error: "server_error" }, { status: 500 });
   }
 }

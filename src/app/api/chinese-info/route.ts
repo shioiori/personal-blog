@@ -2,12 +2,14 @@ import { NextRequest, NextResponse } from "next/server";
 import { CHINESE_DATA } from "@/src/data/chinese";
 import { ensureTables, getCardCrawlData } from "@/src/lib/chinese-db";
 import { getUserId, unauthorized } from "@/src/lib/auth";
+import { logError } from "@/src/lib/logger";
 
 async function getCachedCrawlData(userId: number, char: string) {
   try {
     await ensureTables();
     return await getCardCrawlData(userId, char);
-  } catch {
+  } catch (e) {
+    logError("GET chinese-info", e, { char });
     return null;
   }
 }

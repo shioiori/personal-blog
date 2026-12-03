@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { ensureEnglishTables } from "@/src/lib/english-db";
 import { ensureWritingTables, getWritingActiveOverrides, setWritingActive } from "@/src/lib/english-writing-db";
 import { getUserId, unauthorized } from "@/src/lib/auth";
+import { logError } from "@/src/lib/logger";
 
 export async function GET() {
   const userId = await getUserId();
@@ -11,7 +12,7 @@ export async function GET() {
     await ensureWritingTables();
     return NextResponse.json({ overrides: await getWritingActiveOverrides(userId) });
   } catch (e) {
-    console.error("[GET english/writing/toggle error]", e);
+    logError("GET english/writing/toggle", e);
     return NextResponse.json({ error: "db error" }, { status: 500 });
   }
 }
@@ -28,7 +29,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: true });
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
-    console.error("[POST english/writing/toggle error]", msg);
+    logError("POST english/writing/toggle", e);
     return NextResponse.json({ error: msg }, { status: 500 });
   }
 }

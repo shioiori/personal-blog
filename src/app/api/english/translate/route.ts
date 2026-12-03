@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getUserId, unauthorized } from "@/src/lib/auth";
+import { logError } from "@/src/lib/logger";
 
 // Best-effort, optional auto-translation. Must never throw — on any failure
 // it returns { translation: null }.
@@ -53,13 +54,13 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ translation });
       }
     } catch (e) {
-      console.error("[POST english/translate] google failed, falling back", e);
+      logError("POST english/translate", e, { step: "google failed, falling back" });
     }
 
     const fallback = await translateWithMyMemory(trimmed);
     return NextResponse.json({ translation: fallback });
   } catch (e) {
-    console.error("[POST english/translate best-effort failure]", e);
+    logError("POST english/translate", e, { step: "best-effort failure" });
     return NextResponse.json({ translation: null });
   }
 }

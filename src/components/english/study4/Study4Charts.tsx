@@ -130,9 +130,9 @@ export function Study4Charts({
             <HorizontalBars
               data={stats.types.map((s) => ({
                 name: s.qtype,
-                value: s.accuracy
+                value: 100 - s.accuracy
               }))}
-              label={t('stats.accuracy')}
+              label={t('stats.wrongRate')}
               unit="%"
               max={100}
             />

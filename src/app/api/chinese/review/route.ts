@@ -8,6 +8,7 @@ import {
   ensureReviewHistoryTable,
   saveReviewHistory,
 } from "@/src/lib/chinese-db";
+import { logError } from "@/src/lib/logger";
 
 const DAILY_LIMIT = 100;
 
@@ -48,7 +49,7 @@ export async function GET(request: Request) {
     await saveReviewHistory(userId, result.text, result.learnedCount);
     return NextResponse.json({ text: result.text, learnedCount: result.learnedCount });
   } catch (e) {
-    console.error(e);
+    logError("GET chinese/review", e);
     return NextResponse.json({ error: "server_error" }, { status: 500 });
   }
 }

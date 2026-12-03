@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUser, isPremium, unauthorized } from "@/src/lib/auth";
 import { aiComplete, PremiumRequiredError } from "@/src/lib/ai-complete";
+import { logError } from "@/src/lib/logger";
 
 // Last-resort fallback for word-add: used only when BOTH dictionaryapi.dev
 // and the Wiktionary fallback (see /api/english/crawl) returned nothing —
@@ -108,7 +109,7 @@ export async function POST(req: NextRequest) {
     if (e instanceof PremiumRequiredError) {
       return NextResponse.json({ senses: [], needsPremium: true, error: PREMIUM_REQUIRED_MESSAGE });
     }
-    console.error("[POST english/ai-define error]", e);
+    logError("POST english/ai-define", e);
     return NextResponse.json({ senses: [], error: "ai-define failed" });
   }
 }

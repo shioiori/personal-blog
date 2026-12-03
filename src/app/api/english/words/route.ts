@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { ensureEnglishTables, listWords, createWord, type SenseInput } from "@/src/lib/english-db";
 import { getUserId, unauthorized } from "@/src/lib/auth";
+import { logError } from "@/src/lib/logger";
 
 export async function GET(req: NextRequest) {
   const userId = await getUserId();
@@ -14,7 +15,7 @@ export async function GET(req: NextRequest) {
     const words = await listWords(userId, { groupId, search, summary });
     return NextResponse.json(words);
   } catch (e) {
-    console.error(e);
+    logError("GET english/words", e);
     return NextResponse.json({ error: "db error" }, { status: 500 });
   }
 }
@@ -40,7 +41,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(created);
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
-    console.error("[POST english/words error]", msg);
+    logError("POST english/words", e);
     return NextResponse.json({ error: msg }, { status: 500 });
   }
 }

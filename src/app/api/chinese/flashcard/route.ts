@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { ensureTables, ensureFlashcardTables, getFlashcardsDueToday, upsertFlashcard, type FlashcardMode } from "@/src/lib/chinese-db";
 import { getUserId, unauthorized } from "@/src/lib/auth";
+import { logError } from "@/src/lib/logger";
 
 export async function GET(req: NextRequest) {
   const userId = await getUserId();
@@ -16,7 +17,7 @@ export async function GET(req: NextRequest) {
     if (limit > 0) cards = cards.slice(0, limit);
     return NextResponse.json({ cards, total: cards.length });
   } catch (e) {
-    console.error(e);
+    logError("GET chinese/flashcard", e);
     return NextResponse.json({ error: "db error" }, { status: 500 });
   }
 }
@@ -34,7 +35,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: true });
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
-    console.error("[POST flashcard error]", msg);
+    logError("POST chinese/flashcard", e);
     return NextResponse.json({ error: msg }, { status: 500 });
   }
 }

@@ -7,6 +7,7 @@ import type {
   Study4ParsedQuestion,
   Study4Skill,
 } from "@/src/declaration/study4";
+import { canonicalQtype } from "./qtype-canonical";
 
 export interface Study4ResultRef {
   testId: number;
@@ -258,9 +259,12 @@ export function buildAttempt(
   const summary = parseSummaryPage(pages.summary);
   const questions = details.questions.map(({ fallbackType: groupType, ...q }) => ({
     ...q,
-    qtype: summary.typeByNumber[q.number] ?? groupType,
+    qtype: canonicalQtype(details.skill, summary.typeByNumber[q.number] ?? groupType),
   }));
   return {
+    source: "study4",
+    externalId: String(ref.resultId),
+    testKey: String(ref.testId),
     resultId: ref.resultId,
     testId: ref.testId,
     title: details.title,

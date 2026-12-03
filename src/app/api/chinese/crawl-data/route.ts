@@ -5,6 +5,7 @@ import {
   getCardCrawlData,
   upsertCardCrawlData,
 } from "@/src/lib/chinese-db";
+import { logError } from "@/src/lib/logger";
 
 const THIVIEN_TRANSCRIPT_API = "https://hvdic.thivien.net/transcript-query.json.php";
 const THIVIEN_PARSER_VERSION = 2;
@@ -253,7 +254,7 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({ crawlData, cached: false });
   } catch (e) {
-    console.error(e);
+    logError("GET chinese/crawl-data", e);
     return NextResponse.json({ error: "server_error" }, { status: 500 });
   }
 }

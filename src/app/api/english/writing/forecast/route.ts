@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { ensureEnglishTables } from "@/src/lib/english-db";
 import { ensureWritingTables, getWritingDueForecast } from "@/src/lib/english-writing-db";
 import { getUserId, unauthorized } from "@/src/lib/auth";
+import { logError } from "@/src/lib/logger";
 
 export async function GET() {
   const userId = await getUserId();
@@ -11,7 +12,7 @@ export async function GET() {
     await ensureWritingTables();
     return NextResponse.json({ days: await getWritingDueForecast(userId) });
   } catch (e) {
-    console.error("[GET english/writing/forecast error]", e);
+    logError("GET english/writing/forecast", e);
     return NextResponse.json({ error: "db error" }, { status: 500 });
   }
 }

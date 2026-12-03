@@ -1,10 +1,21 @@
 import { getEnglishSetting } from "./english-db";
-import { STUDY4_SESSION_KEY } from "./english-study4-db";
+import { SESSION_KEYS } from "./english-study4-db";
+import { logError } from "./logger";
 
-export class Study4Error extends Error {}
+export interface Study4Upstream {
+  status: number;
+  url: string;
+  location?: string | null;
+}
+
+export class Study4Error extends Error {
+  constructor(message: string, readonly upstream?: Study4Upstream) {
+    super(message);
+  }
+}
 
 export async function getStudy4Cookie(userId: number): Promise<string | null> {
-  const value = (await getEnglishSetting(userId, STUDY4_SESSION_KEY)) as { cookie?: string } | null;
+  const value = (await getEnglishSetting(userId, SESSION_KEYS.study4)) as { cookie?: string } | null;
   const cookie = value?.cookie?.trim();
   if (!cookie) return null;
   return cookie.includes("=") ? cookie : `sessionid=${cookie}`;
@@ -21,12 +32,14 @@ export async function fetchStudy4Page(url: string, cookie: string): Promise<stri
     cache: "no-store",
   });
   if (res.status >= 300 && res.status < 400) {
-    throw new Study4Error(/\/login/.test(res.headers.get("location") ?? "") ? "sessionExpired" : "fetchFailed");
+    const location = res.headers.get("location");
+    throw new Study4Error(/\/login/.test(location ?? "") ? "sessionExpired" : "fetchFailed", { status: res.status, url, location });
   }
-  if (!res.ok) throw new Study4Error("fetchFailed");
+  if (!res.ok) throw new Study4Error("fetchFailed", { status: res.status, url });
   return res.text();
 }
 
-export function study4ErrorResponse(e: Study4Error) {
-  return { body: { error: e.message }, status: e.message === "sessionExpired" ? 401 : 502 };
+export function study4ErrorResponse(scope: string, e: Study4Error) {
+  logError(scope, e, { upstream: e.upstream });
+  return { body: { error: e.message, upstream: e.upstream?.status }, status: e.message === "sessionExpired" ? 401 : 502 };
 }

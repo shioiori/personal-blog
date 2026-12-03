@@ -6,6 +6,7 @@ import {
   deleteReviewHistory,
 } from "@/src/lib/chinese-db";
 import { getUserId, unauthorized } from "@/src/lib/auth";
+import { logError } from "@/src/lib/logger";
 
 export async function GET() {
   const userId = await getUserId();
@@ -15,7 +16,7 @@ export async function GET() {
     const history = await getReviewHistory(userId, 20);
     return NextResponse.json({ history });
   } catch (e) {
-    console.error(e);
+    logError("GET chinese/review-history", e);
     return NextResponse.json({ error: "server_error" }, { status: 500 });
   }
 }
@@ -30,7 +31,7 @@ export async function POST(req: NextRequest) {
     const item = await saveReviewHistory(userId, text, learnedCount ?? 0);
     return NextResponse.json({ item });
   } catch (e) {
-    console.error(e);
+    logError("POST chinese/review-history", e);
     return NextResponse.json({ error: "server_error" }, { status: 500 });
   }
 }
@@ -43,7 +44,7 @@ export async function DELETE(req: NextRequest) {
     await deleteReviewHistory(userId, id);
     return NextResponse.json({ ok: true });
   } catch (e) {
-    console.error(e);
+    logError("DELETE chinese/review-history", e);
     return NextResponse.json({ error: "server_error" }, { status: 500 });
   }
 }

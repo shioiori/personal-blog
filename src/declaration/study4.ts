@@ -2,6 +2,18 @@ export type Study4Skill = "reading" | "listening";
 
 export const isStudy4Skill = (v: unknown): v is Study4Skill => v === "reading" || v === "listening";
 
+export const STUDY4_SOURCES = ["study4", "dol"] as const;
+
+export type Study4Source = (typeof STUDY4_SOURCES)[number];
+
+export const isStudy4Source = (v: unknown): v is Study4Source => STUDY4_SOURCES.includes(v as Study4Source);
+
+export function detectStudy4Source(url: string): Study4Source | null {
+  if (/study4\.com\/tests\/\d+\/[^/?#]+\/results\/\d+/i.test(url)) return "study4";
+  if (/dolenglish\.vn\/.*test-result\/[0-9a-f]{24}/i.test(url)) return "dol";
+  return null;
+}
+
 export const STUDY4_DEFAULT_MISTAKE_TYPES = {
   reading: [
     "spelling",
@@ -70,8 +82,11 @@ export interface Study4ParsedQuestion {
 }
 
 export interface Study4ParsedAttempt {
-  resultId: number;
-  testId: number;
+  source: Study4Source;
+  externalId: string;
+  testKey: string;
+  resultId: number | null;
+  testId: number | null;
   title: string;
   url: string;
   skill: Study4Skill;
@@ -86,8 +101,9 @@ export interface Study4ParsedAttempt {
 
 export interface Study4Attempt {
   id: number;
-  resultId: number;
-  testId: number;
+  source: Study4Source;
+  externalId: string;
+  testKey: string;
   title: string;
   url: string;
   skill: Study4Skill;
@@ -108,7 +124,7 @@ export interface Study4WrongAnswer extends Study4ParsedQuestion {
 }
 
 export interface Study4TypeStat {
-  skill: Study4Skill;
+  attemptId: number;
   qtype: string;
   total: number;
   wrong: number;
@@ -127,5 +143,5 @@ export interface Study4Overview {
   typeStats: Study4TypeStat[];
   partScores: Study4PartScore[];
   mistakeTypes: Study4MistakeTypeDef[];
-  hasSession: boolean;
+  sessions: Record<Study4Source, boolean>;
 }

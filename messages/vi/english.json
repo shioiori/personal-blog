@@ -347,7 +347,7 @@
             "newQuiz": "Làm bài mới"
         },
         "Study4": {
-            "urlPlaceholder": "Dán link kết quả study4 (…/results/…/details/)",
+            "urlPlaceholder": "Dán link kết quả study4 (…/results/…) hoặc DOL (…/test-result/…)",
             "import": "Import",
             "imported": "Đã import {questions} câu, {wrong} câu sai.",
             "reading": "Reading",
@@ -358,29 +358,42 @@
             "deleteAttempt": "Xoá bài thi",
             "deleteConfirm": "Xoá bài \"{title}\" cùng toàn bộ ghi chú của nó?",
             "errors": {
-                "invalidUrl": "Link không hợp lệ. Cần link dạng study4.com/tests/…/results/…",
-                "noSession": "Chưa có phiên đăng nhập study4. Hãy dán cookie sessionid.",
-                "sessionExpired": "Phiên study4 đã hết hạn. Hãy dán cookie sessionid mới.",
-                "fetchFailed": "Không tải được trang study4.",
+                "invalidUrl": "Link không hợp lệ. Cần link kết quả study4 (study4.com/tests/…/results/…) hoặc DOL (tuhoc.dolenglish.vn/…/test-result/…).",
+                "noSession": "Chưa có phiên {source}. Hãy thêm phiên đăng nhập trước.",
+                "sessionExpired": "Phiên {source} đã hết hạn. Hãy cập nhật phiên mới.",
+                "fetchFailed": "Không tải được dữ liệu từ {source}.",
                 "parseFailed": "Không đọc được câu hỏi từ trang này.",
                 "serverError": "Có lỗi xảy ra, thử lại sau.",
                 "exists": "Bài này đã tồn tại."
             },
             "session": {
-                "button": "Phiên study4",
-                "missing": "Chưa có phiên study4 — bấm \"Phiên study4\" để thêm trước khi import.",
-                "title": "Phiên đăng nhập study4",
-                "description": "Kết quả thi study4 chỉ xem được khi đã đăng nhập, nên cần cookie sessionid của bạn. Cookie được lưu lại để lần sau không phải nhập nữa.",
-                "steps": [
-                    "Mở study4.com trên trình duyệt (đã đăng nhập).",
-                    "Nhấn F12 → tab Application → Cookies → https://study4.com.",
-                    "Copy giá trị của cookie sessionid và dán vào ô dưới."
-                ],
-                "placeholder": "Giá trị sessionid",
+                "button": "Phiên {source}",
+                "missing": "Chưa có phiên {source} — bấm \"Phiên {source}\" để thêm trước khi import.",
+                "study4": {
+                    "title": "Phiên đăng nhập study4",
+                    "description": "Kết quả thi study4 chỉ xem được khi đã đăng nhập, nên cần cookie sessionid của bạn. Cookie được lưu lại để lần sau không phải nhập nữa.",
+                    "steps": [
+                        "Mở study4.com trên trình duyệt (đã đăng nhập).",
+                        "Nhấn F12 → tab Application → Cookies → https://study4.com.",
+                        "Copy giá trị của cookie sessionid và dán vào ô dưới."
+                    ],
+                    "placeholder": "Giá trị sessionid"
+                },
+                "dol": {
+                    "title": "Phiên đăng nhập DOL",
+                    "description": "API kết quả của DOL cần token đăng nhập (Bearer). Token có hạn khoảng 60 ngày và được lưu lại để lần sau không phải nhập nữa.",
+                    "steps": [
+                        "Mở một trang kết quả trên tuhoc.dolenglish.vn (đã đăng nhập).",
+                        "Nhấn F12 → tab Network, tải lại trang, chọn request user-test/….",
+                        "Ở Request Headers, copy giá trị của header authorization (có hoặc không kèm chữ Bearer) và dán vào ô dưới."
+                    ],
+                    "placeholder": "Token authorization"
+                },
                 "save": "Lưu"
             },
             "columns": {
                 "test": "Đề",
+                "source": "Nguồn",
                 "date": "Ngày làm",
                 "passage": "Passage",
                 "part": "Part",
@@ -411,6 +424,7 @@
                 "wrong": "Sai",
                 "total": "Tổng",
                 "accuracy": "Độ chính xác",
+                "wrongRate": "Tỉ lệ sai",
                 "score": "Điểm",
                 "band": "Band",
                 "duration": "Thời gian",
@@ -456,19 +470,18 @@
                 "stats": "Thống kê"
             },
             "filters": {
-                "allTests": "Tất cả đề",
-                "allTypes": "Tất cả dạng câu"
+                "allSources": "Tất cả nguồn",
+                "kind": {
+                    "all": "Tất cả loại bài",
+                    "practice": "Luyện tập",
+                    "full": "Full test"
+                }
             },
             "band": {
                 "all": "Tất cả",
                 "days": "{n} ngày",
                 "recent": "{n} bài",
                 "allTests": "Tất cả bài",
-                "kind": {
-                    "all": "Tất cả",
-                    "full": "Full test",
-                    "practice": "Luyện tập"
-                },
                 "noBand": "Không có dữ liệu band (chỉ full test mới có band).",
                 "prev": "Trước",
                 "next": "Sau",
@@ -498,7 +511,10 @@
                 "delete": "Xoá",
                 "deleteConfirm": "Xoá loại lỗi \"{name}\"?",
                 "deleteUsed": "Xoá loại lỗi \"{name}\"? {count} câu đang dùng sẽ chuyển về Chưa phân loại."
-            }
+            },
+            "sourceLabel": "Nguồn",
+            "saveMistakes": "Lưu loại lỗi ({n})",
+            "mistakesSaved": "Đã lưu {n} loại lỗi."
         }
     }
 }

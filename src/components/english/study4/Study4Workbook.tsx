@@ -15,13 +15,11 @@ import {
   buildAnswerSheet,
   buildStatsSheet,
   computeStats,
-  matchesFilter,
   statsSheetIndex,
-  type Study4SheetFilter,
   type Translate,
 } from "./study4-sheets";
 
-export type AnswerPatch = { mistakeType?: Study4MistakeType | null; note?: string };
+export type AnswerPatch = { mistakeType: Study4MistakeType | null } | { note: string };
 
 type Worksheet = jspreadsheetType.WorksheetInstance;
 
@@ -38,14 +36,14 @@ export function Study4Workbook({
   version,
   initialSkill,
   hiddenColumns,
-  filter,
+  filterKey,
   onPatch,
 }: {
   data: Study4Overview;
   version: number;
   initialSkill: Study4Skill;
   hiddenColumns: number[];
-  filter: Study4SheetFilter;
+  filterKey: string;
   onPatch: (id: number, patch: AnswerPatch) => void;
 }) {
   const t = useTranslations("English.Study4") as Translate;
@@ -53,9 +51,8 @@ export function Study4Workbook({
   const sheetsRef = useRef<Worksheet[]>([]);
   const appliedHidden = useRef<number[]>([]);
   const activeTab = useRef<{ version: number; index: number } | null>(null);
-  const latest = useRef({ data, t, initialSkill, hiddenColumns, filter, onPatch });
-  latest.current = { data, t, initialSkill, hiddenColumns, filter, onPatch };
-  const filterKey = JSON.stringify(filter);
+  const latest = useRef({ data, t, initialSkill, hiddenColumns, onPatch });
+  latest.current = { data, t, initialSkill, hiddenColumns, onPatch };
 
   function applyHidden(next: number[]) {
     const prev = appliedHidden.current;
@@ -76,9 +73,8 @@ export function Study4Workbook({
 
     void import("jspreadsheet-ce").then(({ default: jspreadsheet }) => {
       if (cancelled) return;
-      const { data, t, initialSkill, filter } = latest.current;
+      const { data, t, initialSkill } = latest.current;
       const live = data.wrong.map((w) => ({ ...w }));
-      const shown = live.filter((w) => matchesFilter(w, filter));
       const statsBuilt = SKILLS.map((s) => buildStatsSheet(t, s, computeStats(s, data, live, t("mistakes.unclassified"))));
       const skillOfSheet = (instance: Worksheet) => SKILLS.find((_, i) => sheetsRef.current[i] === instance);
       const container = document.createElement("div");
@@ -87,7 +83,7 @@ export function Study4Workbook({
       const sheets: Worksheet[] = jspreadsheet(container, {
         tabs: true,
         about: false,
-        worksheets: [...SKILLS.map((s) => buildAnswerSheet(t, s, data.attempts, shown, data.mistakeTypes)), ...statsBuilt.map((b) => b.sheet)],
+        worksheets: [...SKILLS.map((s) => buildAnswerSheet(t, s, data.attempts, live, data.mistakeTypes)), ...statsBuilt.map((b) => b.sheet)],
         onchange: (instance, _cell, colIndex, rowIndex, newValue) => {
           const skill = skillOfSheet(instance);
           const col = Number(colIndex);

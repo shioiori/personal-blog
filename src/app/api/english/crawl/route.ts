@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { ensureEnglishTables, getWord, getWordCrawlData, upsertWordCrawlData } from "@/src/lib/english-db";
 import { getUserId, unauthorized } from "@/src/lib/auth";
+import { logError } from "@/src/lib/logger";
 
 // Full English-English dictionary entry for a single word, cached per-word in
 // english_words.crawl_data (JSONB): a single on-demand fetch per word,
@@ -105,7 +106,7 @@ async function getIpaDict(): Promise<Map<string, string>> {
           if (word && first && !map.has(word)) map.set(word, first);
         }
       } catch (e) {
-        console.error("[dictionary crawl] ipa-dict fetch failed", e);
+        logError("english/crawl", e, { step: "ipa-dict fetch failed" });
       }
       return map;
     })();
@@ -166,7 +167,7 @@ async function fetchWiktionaryFallback(word: string): Promise<EntrySenseBlock[]>
     }
     return senses;
   } catch (e) {
-    console.error("[dictionary crawl] wiktionary fallback failed", e);
+    logError("english/crawl", e, { step: "wiktionary fallback failed" });
     return [];
   }
 }
@@ -186,7 +187,7 @@ async function fetchFallbackSenses(word: string): Promise<EntrySenseBlock[]> {
       .filter(Boolean)
       .map((partOfSpeech) => ({ partOfSpeech, definitions: [] }));
   } catch (e) {
-    console.error("[dictionary crawl] datamuse fetch failed", e);
+    logError("english/crawl", e, { step: "datamuse fetch failed" });
     return [];
   }
 }
@@ -221,9 +222,11 @@ async function fetchDictionaryEntry(word: string): Promise<DictionaryCrawlData> 
   // on their end can still surface as "not found" here — that is a
   // third-party availability issue, not a bug in this app.
   let entries: ApiEntry[] | null = null;
+  let lastError: unknown;
   try {
     entries = await fetchRaw(apiUrl);
-  } catch {
+  } catch (e) {
+    lastError = e;
     // keep retrying / fall through to the retry loop below
   }
   for (let attempt = 0; (!entries || entries.length === 0) && trimmed && attempt < 3; attempt++) {
@@ -231,11 +234,13 @@ async function fetchDictionaryEntry(word: string): Promise<DictionaryCrawlData> 
     try {
       const retry = await fetchRaw(apiUrl);
       if (retry && retry.length > 0) entries = retry;
-    } catch {
+    } catch (e) {
+      lastError = e;
       // keep retrying / fall through to the empty result below
     }
   }
   if (!entries || entries.length === 0) {
+    if (lastError) logError("english/crawl", lastError, { step: "dictionaryapi.dev", word: trimmed });
     const result = emptyResult(word, apiUrl);
     const fallbackIpa = (await getIpaDict()).get(trimmed);
     if (fallbackIpa) result.pronunciations.push({ ipa: fallbackIpa });
@@ -256,7 +261,7 @@ async function fetchDictionaryEntry(word: string): Promise<DictionaryCrawlData> 
         if (ipa || p.audio) pronunciations.push({ ipa, audioUrl: p.audio || undefined });
       }
     } catch (e) {
-      console.error("[dictionary crawl] phonetics parse failed", e);
+      logError("english/crawl", e, { step: "phonetics parse failed" });
     }
 
     for (const meaning of entry.meanings ?? []) {
@@ -275,7 +280,7 @@ async function fetchDictionaryEntry(word: string): Promise<DictionaryCrawlData> 
           for (const a of d.antonyms ?? []) antonyms.add(a);
         }
       } catch (e) {
-        console.error("[dictionary crawl] meaning parse failed", e);
+        logError("english/crawl", e, { step: "meaning parse failed" });
       }
     }
   }
@@ -349,7 +354,7 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({ crawlData, cached: false });
   } catch (e) {
-    console.error("[GET english/crawl error]", e);
+    logError("GET english/crawl", e);
     const message = e instanceof Error ? e.message : "unknown error";
     const timedOut = message.toLowerCase().includes("abort") || message.toLowerCase().includes("timeout");
     return NextResponse.json(

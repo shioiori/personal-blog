@@ -3,6 +3,7 @@ import { ensureEnglishTables, getWord } from "@/src/lib/english-db";
 import { ensureWritingTables, upsertWritingGrade } from "@/src/lib/english-writing-db";
 import { getCurrentUser, isPremium, unauthorized } from "@/src/lib/auth";
 import { aiComplete, PremiumRequiredError } from "@/src/lib/ai-complete";
+import { logError } from "@/src/lib/logger";
 
 const MODEL = "openai/gpt-oss-120b";
 const MAX_SENTENCE_LENGTH = 300;
@@ -85,7 +86,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ usedWord, correctWord, correctContext, grade, feedback });
   } catch (e) {
     if (e instanceof PremiumRequiredError) return NextResponse.json({ needsPremium: true }, { status: 403 });
-    console.error("[POST english/writing/check error]", e);
+    logError("POST english/writing/check", e);
     return NextResponse.json({ error: "check failed" }, { status: 500 });
   }
 }

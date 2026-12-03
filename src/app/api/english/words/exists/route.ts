@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createWord, ensureEnglishTables, findWordByText, getWord, linkWordToSourceGroup } from "@/src/lib/english-db";
 import { getUserId, unauthorized } from "@/src/lib/auth";
 import { getLemmaCandidates } from "@/src/lib/english-lemmatize";
+import { logError } from "@/src/lib/logger";
 
 // Cheap, non-AI duplicate check — called before any AI route (lemmatize/
 // gloss/ai-define) so the pipeline never spends tokens re-defining a word
@@ -47,7 +48,7 @@ export async function GET(req: NextRequest) {
     const ref = await createWord(userId, other.word, [], undefined, other.relatedWords, other.altSpelling, sourceUrl, match.id);
     return NextResponse.json({ exists: true, cloned: true, id: ref.id, word: ref.word });
   } catch (e) {
-    console.error("[GET english/words/exists error]", e);
+    logError("GET english/words/exists", e);
     return NextResponse.json({ exists: false, error: "db error" }, { status: 500 });
   }
 }

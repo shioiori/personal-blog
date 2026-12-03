@@ -22,7 +22,6 @@ import { buildBandRows, roundIeltsBand, type BandRow } from './study4-band'
 
 const RANGES = ['all', 7, 30, 90] as const
 const RECENT = [5, 10, 20, 50, 'all'] as const
-const KINDS = ['all', 'full', 'practice'] as const
 const PAGE_SIZE = 5
 const DAY = 24 * 60 * 60 * 1000
 const MINUTES_PER_TEST: Record<Study4Skill, number> = {
@@ -71,7 +70,6 @@ export function Study4BandCard({
   const t = useTranslations('English.Study4')
   const [range, setRange] = useState<(typeof RANGES)[number]>('all')
   const [recent, setRecent] = useState<(typeof RECENT)[number]>('all')
-  const [kind, setKind] = useState<(typeof KINDS)[number]>('all')
   const [page, setPage] = useState(0)
   const [practice, setPractice] = useState(false)
   const [retakes, setRetakes] = useState(true)
@@ -81,9 +79,7 @@ export function Study4BandCard({
       ? ''
       : new Date(Date.now() - range * DAY).toISOString().slice(0, 10)
   const applyFilters = (rows: BandRow[]) => {
-    const inScope = rows.filter(
-      (r) => r.date >= since && (kind === 'all' || (kind === 'full') === r.full)
-    )
+    const inScope = rows.filter((r) => r.date >= since)
     return recent === 'all' ? inScope : inScope.slice(-recent)
   }
   const filtered = applyFilters(
@@ -156,12 +152,6 @@ export function Study4BandCard({
           label={(v) =>
             v === 'all' ? t('band.allTests') : t('band.recent', { n: v })
           }
-        />
-        <Segmented
-          options={KINDS}
-          value={kind}
-          onChange={change(setKind)}
-          label={(v) => t(`band.kind.${v}`)}
         />
         {(
           [

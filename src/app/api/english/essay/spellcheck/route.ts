@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUser, isPremium, unauthorized } from "@/src/lib/auth";
 import { aiComplete, PremiumRequiredError } from "@/src/lib/ai-complete";
 import type { EssaySpellIssue } from "@/src/declaration/english";
+import { logError } from "@/src/lib/logger";
 
 const MODEL = "openai/gpt-oss-120b";
 const MAX_TEXT_LENGTH = 6000;
@@ -69,7 +70,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ issues });
   } catch (e) {
     if (e instanceof PremiumRequiredError) return NextResponse.json({ needsPremium: true }, { status: 403 });
-    console.error("[POST english/essay/spellcheck error]", e);
+    logError("POST english/essay/spellcheck", e);
     return NextResponse.json({ error: "spellcheck failed" }, { status: 500 });
   }
 }

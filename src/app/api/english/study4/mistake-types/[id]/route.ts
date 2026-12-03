@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getUserId, unauthorized } from "@/src/lib/auth";
 import { deleteMistakeType, ensureStudy4Tables, renameMistakeType } from "@/src/lib/english-study4-db";
 import { isStudy4Skill as isSkill } from "@/src/declaration/study4";
+import { logError } from "@/src/lib/logger";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -16,7 +17,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     const ok = await renameMistakeType(userId, skill, id, name.trim());
     return ok ? NextResponse.json({ ok: true }) : NextResponse.json({ error: "not found" }, { status: 404 });
   } catch (e) {
-    console.error("[PATCH english/study4/mistake-types error]", e);
+    logError("PATCH english/study4/mistake-types/[id]", e);
     return NextResponse.json({ error: "db error" }, { status: 500 });
   }
 }
@@ -32,7 +33,7 @@ export async function DELETE(req: NextRequest, { params }: Params) {
     await deleteMistakeType(userId, skill, id);
     return NextResponse.json({ ok: true });
   } catch (e) {
-    console.error("[DELETE english/study4/mistake-types error]", e);
+    logError("DELETE english/study4/mistake-types/[id]", e);
     return NextResponse.json({ error: "db error" }, { status: 500 });
   }
 }

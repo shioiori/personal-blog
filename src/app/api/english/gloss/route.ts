@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUser, isPremium, unauthorized } from "@/src/lib/auth";
 import { aiComplete, PremiumRequiredError } from "@/src/lib/ai-complete";
+import { logError } from "@/src/lib/logger";
 
 // Vietnamese gloss generation for word-add autofill. No longer judges
 // "common" vs "rare" (that reasoning step, plus a cap on how many senses to
@@ -252,7 +253,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ senses });
   } catch (e) {
     if (e instanceof PremiumRequiredError) return premiumRequiredResponse();
-    console.error("[POST english/gloss error]", e);
+    logError("POST english/gloss", e);
     return NextResponse.json({ senses: [], error: "gloss generation failed" });
   }
 }
@@ -366,7 +367,7 @@ async function handleExpandRelated(word: string, partOfSpeech: string, premium: 
     return NextResponse.json({ entries: parseExpandEntries(parsed, word) });
   } catch (e) {
     if (e instanceof PremiumRequiredError) return premiumRequiredResponse();
-    console.error("[POST english/gloss expandRelated error]", e);
+    logError("POST english/gloss expandRelated", e);
     return NextResponse.json({ entries: [], error: "related-word expansion failed" });
   }
 }
@@ -420,7 +421,7 @@ async function handleAiLemmatize(rawWord: string, premium: boolean) {
     return NextResponse.json({ valid: true, lemma, altSpelling: normalizeWordKey(altSpelling) !== normalizeWordKey(lemma) ? altSpelling : "" });
   } catch (e) {
     if (e instanceof PremiumRequiredError) return premiumRequiredResponse();
-    console.error("[POST english/gloss aiLemmatize error]", e);
+    logError("POST english/gloss aiLemmatize", e);
     return NextResponse.json({ valid: false, reason: "AI gặp lỗi, thử lại sau hoặc thêm thủ công." });
   }
 }
@@ -461,7 +462,7 @@ async function handleBackfill(word: string, items: BackfillRequestItem[], premiu
     return NextResponse.json({ backfill });
   } catch (e) {
     if (e instanceof PremiumRequiredError) return NextResponse.json({ backfill: [], needsPremium: true, error: PREMIUM_REQUIRED_MESSAGE });
-    console.error("[POST english/gloss backfill error]", e);
+    logError("POST english/gloss backfill", e);
     return NextResponse.json({ backfill: [], error: "backfill generation failed" });
   }
 }

@@ -15,6 +15,7 @@ import {
 } from "@/src/lib/english-gapfill-db";
 import { fitsWordLimit, isWordLimit, WORD_LIMITS, type WordLimit } from "@/src/lib/gapfill-word-limit";
 import type { GapFillAnswer } from "@/src/declaration/english";
+import { logError } from "@/src/lib/logger";
 
 const MODEL = "gemini-3.5-flash";
 const MAX_INPUT_LENGTH = 30000;
@@ -152,7 +153,7 @@ export async function GET() {
     await ensureGapFillTables();
     return NextResponse.json({ scripts: await listScripts(user.id) });
   } catch (e) {
-    console.error("[GET english/gapfill error]", e);
+    logError("GET english/gapfill", e);
     return NextResponse.json({ error: "db error" }, { status: 500 });
   }
 }
@@ -214,7 +215,7 @@ export async function POST(req: NextRequest) {
     if (tooSimilar) return NextResponse.json({ tooSimilar: true }, { status: 409 });
     return NextResponse.json({ error: "generation failed" }, { status: 502 });
   } catch (e) {
-    console.error("[POST english/gapfill error]", e);
+    logError("POST english/gapfill", e);
     return NextResponse.json({ error: "generation failed" }, { status: 500 });
   }
 }

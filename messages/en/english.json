@@ -347,7 +347,7 @@
             "newQuiz": "New quiz"
         },
         "Study4": {
-            "urlPlaceholder": "Paste a study4 result link (…/results/…/details/)",
+            "urlPlaceholder": "Paste a study4 (…/results/…) or DOL (…/test-result/…) result link",
             "import": "Import",
             "imported": "Imported {questions} questions, {wrong} wrong.",
             "reading": "Reading",
@@ -358,29 +358,42 @@
             "deleteAttempt": "Delete test",
             "deleteConfirm": "Delete \"{title}\" and all of its notes?",
             "errors": {
-                "invalidUrl": "Invalid link. It should look like study4.com/tests/…/results/…",
-                "noSession": "No study4 session yet. Paste your sessionid cookie.",
-                "sessionExpired": "Your study4 session expired. Paste a new sessionid cookie.",
-                "fetchFailed": "Couldn't load the study4 page.",
+                "invalidUrl": "Invalid link. Use a study4 result (study4.com/tests/…/results/…) or DOL result (tuhoc.dolenglish.vn/…/test-result/…).",
+                "noSession": "No {source} session yet. Add one first.",
+                "sessionExpired": "Your {source} session expired. Please update it.",
+                "fetchFailed": "Couldn't load data from {source}.",
                 "parseFailed": "Couldn't read any questions from this page.",
                 "serverError": "Something went wrong, please try again.",
                 "exists": "This result already exists."
             },
             "session": {
-                "button": "study4 session",
-                "missing": "No study4 session yet — click \"study4 session\" to add one before importing.",
-                "title": "study4 session",
-                "description": "study4 results are only visible when signed in, so your sessionid cookie is needed. It's saved so you won't be asked again.",
-                "steps": [
-                    "Open study4.com in your browser (signed in).",
-                    "Press F12 → Application tab → Cookies → https://study4.com.",
-                    "Copy the value of the sessionid cookie and paste it below."
-                ],
-                "placeholder": "sessionid value",
+                "button": "{source} session",
+                "missing": "No {source} session yet — click \"{source} session\" to add one before importing.",
+                "study4": {
+                    "title": "study4 session",
+                    "description": "study4 results are only visible when signed in, so your sessionid cookie is needed. It's saved so you won't be asked again.",
+                    "steps": [
+                        "Open study4.com in your browser (signed in).",
+                        "Press F12 → Application tab → Cookies → https://study4.com.",
+                        "Copy the value of the sessionid cookie and paste it below."
+                    ],
+                    "placeholder": "sessionid value"
+                },
+                "dol": {
+                    "title": "DOL session",
+                    "description": "DOL's results API needs your sign-in token (Bearer). It lasts about 60 days and is saved so you won't be asked again.",
+                    "steps": [
+                        "Open a result page on tuhoc.dolenglish.vn (signed in).",
+                        "Press F12 → Network tab, reload, and pick the user-test/… request.",
+                        "Under Request Headers, copy the authorization header value (with or without the word Bearer) and paste it below."
+                    ],
+                    "placeholder": "authorization token"
+                },
                 "save": "Save"
             },
             "columns": {
                 "test": "Test",
+                "source": "Source",
                 "date": "Date",
                 "passage": "Passage",
                 "part": "Part",
@@ -411,6 +424,7 @@
                 "wrong": "Wrong",
                 "total": "Total",
                 "accuracy": "Accuracy",
+                "wrongRate": "Error rate",
                 "score": "Score",
                 "band": "Band",
                 "duration": "Time",
@@ -456,19 +470,18 @@
                 "stats": "Statistics"
             },
             "filters": {
-                "allTests": "All tests",
-                "allTypes": "All question types"
+                "allSources": "All sources",
+                "kind": {
+                    "all": "All test kinds",
+                    "practice": "Practice",
+                    "full": "Full test"
+                }
             },
             "band": {
                 "all": "All",
                 "days": "{n} days",
                 "recent": "{n} tests",
                 "allTests": "All tests",
-                "kind": {
-                    "all": "All",
-                    "full": "Full test",
-                    "practice": "Practice"
-                },
                 "noBand": "No band data (only full tests have a band).",
                 "prev": "Prev",
                 "next": "Next",
@@ -498,7 +511,10 @@
                 "delete": "Delete",
                 "deleteConfirm": "Delete mistake type \"{name}\"?",
                 "deleteUsed": "Delete mistake type \"{name}\"? {count} answers using it will become Unclassified."
-            }
+            },
+            "sourceLabel": "Source",
+            "saveMistakes": "Save mistake types ({n})",
+            "mistakesSaved": "Saved {n} mistake types."
         }
     }
 }

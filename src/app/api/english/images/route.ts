@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getUserId, unauthorized } from "@/src/lib/auth";
 import { fetchRemoteImage, uploadImage } from "@/src/lib/english-images";
+import { logError } from "@/src/lib/logger";
 
 const MAX_BYTES = 4 * 1024 * 1024;
 
@@ -15,7 +16,8 @@ export async function POST(req: NextRequest) {
     if (typeof url === "string" && url) {
       try {
         image = await fetchRemoteImage(url, MAX_BYTES);
-      } catch {
+      } catch (e) {
+        logError("POST english/images", e, { url });
         return NextResponse.json({ error: "cannot fetch image from url" }, { status: 400 });
       }
     } else if (file instanceof Blob && file.type.startsWith("image/")) {
@@ -27,7 +29,7 @@ export async function POST(req: NextRequest) {
     const key = await uploadImage(userId, image.body, image.contentType);
     return NextResponse.json({ key });
   } catch (e) {
-    console.error("[POST english/images error]", e);
+    logError("POST english/images", e);
     return NextResponse.json({ error: "upload failed" }, { status: 500 });
   }
 }

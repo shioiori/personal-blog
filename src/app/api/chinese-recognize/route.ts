@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getUserId, unauthorized } from "@/src/lib/auth";
+import { logError } from "@/src/lib/logger";
 
 export async function POST(req: NextRequest) {
   if (!(await getUserId())) return unauthorized();
@@ -33,6 +34,7 @@ export async function POST(req: NextRequest) {
     );
 
     if (!response.ok) {
+      logError("POST chinese-recognize", `upstream ${response.status}`, { upstream: { status: response.status, url: response.url } });
       return NextResponse.json({ suggestions: [] });
     }
 
@@ -47,7 +49,8 @@ export async function POST(req: NextRequest) {
     );
 
     return NextResponse.json({ suggestions });
-  } catch {
+  } catch (e) {
+    logError("POST chinese-recognize", e);
     return NextResponse.json({ suggestions: [] });
   }
 }

@@ -58,7 +58,7 @@ function combineTest(skill: Study4Skill, practices: Study4Attempt[], scores: Map
     const total = units.reduce((sum, u) => sum + u.total, 0);
     const first = units[0].attempt;
     return {
-      key: `combined-${first.testId}-${k}`,
+      key: `combined-${first.testKey}-${k}`,
       date: units.map((u) => u.date).sort()[units.length - 1],
       title: first.title,
       url: first.url,
@@ -96,8 +96,11 @@ export function buildBandRows(
     attempt: a,
   }));
 
-  const byTest = new Map<number, BandRow[]>();
-  real.forEach((r) => byTest.set(r.attempt!.testId, [...(byTest.get(r.attempt!.testId) ?? []), r]));
+  const byTest = new Map<string, BandRow[]>();
+  real.forEach((r) => {
+    const key = `${r.attempt!.source}:${r.attempt!.testKey}`;
+    byTest.set(key, [...(byTest.get(key) ?? []), r]);
+  });
 
   const combined: BandRow[] = [];
   byTest.forEach((rows) => {

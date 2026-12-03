@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { ensureEnglishTables, getEnglishSetting, upsertEnglishSetting } from "@/src/lib/english-db";
 import { getUserId, unauthorized } from "@/src/lib/auth";
+import { logError } from "@/src/lib/logger";
 
 const KEY = "writing";
 
@@ -12,7 +13,7 @@ export async function GET() {
     const value = await getEnglishSetting(userId, KEY);
     return NextResponse.json({ value });
   } catch (e) {
-    console.error("[GET english/writing/settings error]", e);
+    logError("GET english/writing/settings", e);
     return NextResponse.json({ error: "db error" }, { status: 500 });
   }
 }
@@ -28,7 +29,7 @@ export async function PUT(req: NextRequest) {
     return NextResponse.json({ ok: true });
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
-    console.error("[PUT english/writing/settings error]", msg);
+    logError("PUT english/writing/settings", e);
     return NextResponse.json({ error: msg }, { status: 500 });
   }
 }

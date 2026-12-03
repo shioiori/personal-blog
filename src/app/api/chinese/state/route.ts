@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { ensureTables, getCardStates, upsertCardState } from "@/src/lib/chinese-db";
 import { getUserId, unauthorized } from "@/src/lib/auth";
+import { logError } from "@/src/lib/logger";
 
 export async function GET() {
   const userId = await getUserId();
@@ -10,7 +11,7 @@ export async function GET() {
     const states = await getCardStates(userId);
     return NextResponse.json(states);
   } catch (e) {
-    console.error(e);
+    logError("GET chinese/state", e);
     return NextResponse.json({}, { status: 500 });
   }
 }
@@ -27,7 +28,7 @@ export async function POST(req: NextRequest) {
     await upsertCardState(userId, char, hidden);
     return NextResponse.json({ ok: true });
   } catch (e) {
-    console.error(e);
+    logError("POST chinese/state", e);
     return NextResponse.json({ error: "db error" }, { status: 500 });
   }
 }

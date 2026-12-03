@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getUserId, unauthorized } from "@/src/lib/auth";
 import { ensureStudy4Tables, updateAnswer } from "@/src/lib/english-study4-db";
 import type { Study4MistakeType } from "@/src/declaration/study4";
+import { logError } from "@/src/lib/logger";
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const userId = await getUserId();
@@ -16,7 +17,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     });
     return ok ? NextResponse.json({ ok: true }) : NextResponse.json({ error: "not found or invalid" }, { status: 404 });
   } catch (e) {
-    console.error("[PATCH english/study4/answers error]", e);
+    logError("PATCH english/study4/answers/[id]", e);
     return NextResponse.json({ error: "db error" }, { status: 500 });
   }
 }

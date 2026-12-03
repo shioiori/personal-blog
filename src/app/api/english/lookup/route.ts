@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUser, isPremium, unauthorized } from "@/src/lib/auth";
 import { aiComplete, PremiumRequiredError } from "@/src/lib/ai-complete";
+import { logError } from "@/src/lib/logger";
 
 const MODEL = "openai/gpt-oss-120b";
 const MAX_TEXT_LENGTH = 1000;
@@ -55,7 +56,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ result, explanation });
   } catch (e) {
     if (e instanceof PremiumRequiredError) return NextResponse.json({ needsPremium: true }, { status: 403 });
-    console.error("[POST english/lookup error]", e);
+    logError("POST english/lookup", e);
     return NextResponse.json({ error: "lookup failed" }, { status: 500 });
   }
 }
