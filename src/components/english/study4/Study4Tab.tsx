@@ -1,60 +1,35 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useTranslations } from "next-intl";
-import { BarChart3, CloudDownload, KeyRound, Loader2, Save, Table2, Tags } from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
+import { BarChart3, Bookmark, Loader2, Save, Table2, Tags } from "lucide-react";
 import { Button } from "@/src/components/ui/Button";
 import { Input } from "@/src/components/ui/Input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/src/components/ui/Select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/src/components/ui/Tabs";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/src/components/ui/Dialog";
-import {
-  STUDY4_SOURCES,
-  detectStudy4Source,
-  type Study4Attempt,
-  type Study4MistakeType,
-  type Study4Overview,
-  type Study4Skill,
-  type Study4Source,
-} from "@/src/declaration/study4";
+import { detectStudy4Source, type Study4Attempt, type Study4MistakeType, type Study4Overview, type Study4Skill } from "@/src/declaration/study4";
 import { Study4Workbook, type AnswerPatch } from "./Study4Workbook";
 import { Study4ColumnToggle, readHiddenColumns, writeHiddenColumns } from "./Study4ColumnToggle";
 import { Study4Charts } from "./Study4Charts";
 import { Study4ViewFilters } from "./Study4ViewFilters";
 import { Study4MistakeTypesDialog } from "./Study4MistakeTypesDialog";
-import { SOURCE_LABELS, applyViewFilter, type Study4ViewFilter } from "./study4-sheets";
+import { applyViewFilter, type Study4ViewFilter } from "./study4-sheets";
 
-type ImportResult = { ok: true; skill: Study4Skill; questions: number; wrong: number } | { ok: false; error: string };
-type SyncEntry = { url: string; takenAt: string | null; kind: string | null };
-
-async function postImport(url: string, meta?: Omit<SyncEntry, "url">): Promise<ImportResult> {
-  try {
-    const res = await fetch("/api/english/study4", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ url, meta }),
-    });
-    const body = (await res.json()) as { error?: string; skill?: Study4Skill; questions?: number; wrong?: number };
-    if (!res.ok) return { ok: false, error: body.error ?? "serverError" };
-    return { ok: true, skill: body.skill ?? "reading", questions: body.questions ?? 0, wrong: body.wrong ?? 0 };
-  } catch {
-    return { ok: false, error: "serverError" };
-  }
+function bookmarkletHref(token: string, lang: string) {
+  const src = `${window.location.origin}/study4-bridge.js`;
+  return `javascript:(()=>{const s=document.createElement("script");s.src=${JSON.stringify(src)}+"?t="+Date.now();s.dataset.token=${JSON.stringify(token)};s.dataset.lang=${JSON.stringify(lang)};document.body.appendChild(s)})()`;
 }
-
-const needsSession = (error: string) => error === "noSession" || error === "sessionExpired";
 
 export function Study4Tab() {
   const t = useTranslations("English.Study4");
+  const locale = useLocale();
   const [data, setData] = useState<Study4Overview | null>(null);
   const [url, setUrl] = useState("");
-  const [source, setSource] = useState<Study4Source>("study4");
-  const [busy, setBusy] = useState(false);
-  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
-  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
-  const [sessionFor, setSessionFor] = useState<Study4Source | null>(null);
+  const [message, setMessage] = useState<{ ok?: boolean; text: string } | null>(null);
+  const [bridgeOpen, setBridgeOpen] = useState(false);
+  const [bookmarklet, setBookmarklet] = useState<string | null>(null);
+  const [creating, setCreating] = useState(false);
   const [typesOpen, setTypesOpen] = useState(false);
-  const [sessionValue, setSessionValue] = useState("");
   const [skill, setSkill] = useState<Study4Skill>("reading");
   const [version, setVersion] = useState(0);
   const [hidden, setHidden] = useState<number[]>([]);
@@ -62,13 +37,15 @@ export function Study4Tab() {
   const [pendingCount, setPendingCount] = useState(0);
   const [saving, setSaving] = useState(false);
   const pending = useRef(new Map<number, Study4MistakeType | null>());
-  const retryAfterSession = useRef<(() => Promise<void>) | null>(null);
+  const attemptCount = useRef<number | null>(null);
   const view = useMemo(() => data && applyViewFilter(data, filter), [data, filter]);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (onlyIfChanged = false) => {
     const res = await fetch("/api/english/study4");
     if (!res.ok) return;
     const next = (await res.json()) as Study4Overview;
+    if (onlyIfChanged && next.attempts.length === attemptCount.current) return;
+    attemptCount.current = next.attempts.length;
     const unsaved = pending.current;
     setData({ ...next, wrong: next.wrong.map((w) => (unsaved.has(w.id) ? { ...w, mistakeType: unsaved.get(w.id)! } : w)) });
     setVersion((v) => v + 1);
@@ -80,88 +57,43 @@ export function Study4Tab() {
   }, [load]);
 
   useEffect(() => {
+    const refresh = () => {
+      if (document.visibilityState === "visible") void load(true);
+    };
+    document.addEventListener("visibilitychange", refresh);
+    return () => document.removeEventListener("visibilitychange", refresh);
+  }, [load]);
+
+  useEffect(() => {
     if (!pendingCount) return;
     const warn = (e: BeforeUnloadEvent) => e.preventDefault();
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [pendingCount]);
 
-  function fail(error: string, src: Study4Source, retry: () => Promise<void>) {
-    if (needsSession(error)) {
-      retryAfterSession.current = retry;
-      setSessionFor(src);
+  function importUrl() {
+    const source = detectStudy4Source(url);
+    if (source === "study4") {
+      setMessage({ text: t("errors.useBookmarklet") });
+      setBridgeOpen(true);
+      return;
     }
-    setMessage({ ok: false, text: t(`errors.${error}`, { source: SOURCE_LABELS[src] }) });
+    setMessage({ ok: false, text: t(source === "dol" ? "errors.dolUnsupported" : "errors.invalidUrl") });
   }
 
-  async function importUrl() {
-    if (!url.trim()) return;
-    setBusy(true);
-    setMessage(null);
-    const result = await postImport(url);
-    setBusy(false);
-    if (!result.ok) return fail(result.error, detectStudy4Source(url) ?? source, importUrl);
-    setMessage({ ok: true, text: t("imported", { questions: result.questions, wrong: result.wrong }) });
-    setUrl("");
-    setSkill(result.skill);
-    await load();
-  }
-
-  async function syncAccount(src: Study4Source) {
-    const retry = () => syncAccount(src);
-    setBusy(true);
-    setMessage(null);
+  async function createBookmarklet() {
+    setCreating(true);
     try {
-      const res = await fetch("/api/english/study4/sync", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ source: src }),
-      });
-      const body = (await res.json()) as { error?: string; total?: number; existing?: number; pending?: SyncEntry[] };
-      if (!res.ok) return fail(body.error ?? "serverError", src, retry);
-
-      const entries = body.pending ?? [];
-      let added = 0;
-      let failed = 0;
-      setProgress({ done: 0, total: entries.length });
-      for (const [i, entry] of entries.entries()) {
-        const result = await postImport(entry.url, src === "study4" ? { takenAt: entry.takenAt, kind: entry.kind } : undefined);
-        if (!result.ok && needsSession(result.error)) {
-          await load();
-          return fail(result.error, src, retry);
-        }
-        if (result.ok) added++;
-        else if (result.error !== "exists") failed++;
-        setProgress({ done: i + 1, total: entries.length });
-      }
-      setMessage({
-        ok: failed === 0,
-        text: t("synced", { added, existing: (body.existing ?? 0) + (entries.length - added - failed), failed }),
-      });
-      if (added) await load();
+      const res = await fetch("/api/english/study4/bridge/token", { method: "POST" });
+      if (!res.ok) throw new Error();
+      const { token } = (await res.json()) as { token: string };
+      setBookmarklet(bookmarkletHref(token, locale));
+      setData((d) => (d ? { ...d, bridge: true } : d));
     } catch {
-      setMessage({ ok: false, text: t("errors.serverError", { source: SOURCE_LABELS[src] }) });
+      setMessage({ ok: false, text: t("errors.serverError") });
     } finally {
-      setBusy(false);
-      setProgress(null);
+      setCreating(false);
     }
-  }
-
-  async function saveSession() {
-    const src = sessionFor;
-    if (!src || !sessionValue.trim()) return;
-    const res = await fetch("/api/english/study4/session", {
-      method: "PUT",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ source: src, value: sessionValue }),
-    });
-    if (!res.ok) return;
-    setSessionValue("");
-    setSessionFor(null);
-    setData((d) => (d ? { ...d, sessions: { ...d.sessions, [src]: true } } : d));
-    const retry = retryAfterSession.current;
-    retryAfterSession.current = null;
-    if (retry) await retry();
   }
 
   function toggleColumn(col: number, visible: boolean) {
@@ -213,8 +145,6 @@ export function Study4Tab() {
     await load();
   }
 
-  const sourceLabel = SOURCE_LABELS[source];
-
   return (
     <div className="space-y-6">
       <div className="space-y-2">
@@ -222,34 +152,17 @@ export function Study4Tab() {
           className="flex flex-col gap-2 lg:flex-row"
           onSubmit={(e) => {
             e.preventDefault();
-            void importUrl();
+            importUrl();
           }}
         >
           <Input value={url} onChange={(e) => setUrl(e.target.value)} placeholder={t("urlPlaceholder")} className="flex-1" />
           <div className="flex flex-wrap gap-2">
-            <Button type="submit" disabled={busy || !url.trim()} className="flex-1 sm:flex-none">
-              {busy && !progress && url.trim() && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            <Button type="submit" disabled={!url.trim()} className="flex-1 sm:flex-none">
               {t("import")}
             </Button>
-            <Select value={source} onValueChange={(v) => setSource(v as Study4Source)}>
-              <SelectTrigger className="w-28" aria-label={t("sourceLabel")}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {STUDY4_SOURCES.map((s) => (
-                  <SelectItem key={s} value={s}>
-                    {SOURCE_LABELS[s]}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <Button type="button" variant="outline" disabled={busy} onClick={() => void syncAccount(source)} title={t("sync")}>
-              {progress ? <Loader2 className="h-4 w-4 animate-spin" /> : <CloudDownload className="h-4 w-4" />}
-              <span className="ml-2">{progress ? t("syncing", progress) : t("sync")}</span>
-            </Button>
-            <Button type="button" variant="outline" onClick={() => setSessionFor(source)} title={t("session.button", { source: sourceLabel })}>
-              <KeyRound className="h-4 w-4" />
-              <span className="ml-2 sm:hidden md:inline">{t("session.button", { source: sourceLabel })}</span>
+            <Button type="button" variant="outline" onClick={() => setBridgeOpen(true)} title={t("bridge.button")}>
+              <Bookmark className="h-4 w-4" />
+              <span className="ml-2">{t("bridge.button")}</span>
             </Button>
             <Button type="button" variant="outline" onClick={() => setTypesOpen(true)} title={t("mistakeTypes.button")}>
               <Tags className="h-4 w-4" />
@@ -258,8 +171,16 @@ export function Study4Tab() {
             <Study4ColumnToggle hidden={hidden} onToggle={toggleColumn} />
           </div>
         </form>
-        {data && !data.sessions[source] && <p className="text-sm text-muted-foreground">{t("session.missing", { source: sourceLabel })}</p>}
-        {message && <p className={`text-sm ${message.ok ? "text-green-700 dark:text-green-400" : "text-red-600 dark:text-red-400"}`}>{message.text}</p>}
+        {data && !data.bridge && <p className="text-sm text-muted-foreground">{t("bridge.missing")}</p>}
+        {message && (
+          <p
+            className={`text-sm ${
+              message.ok === undefined ? "text-muted-foreground" : message.ok ? "text-green-700 dark:text-green-400" : "text-red-600 dark:text-red-400"
+            }`}
+          >
+            {message.text}
+          </p>
+        )}
       </div>
 
       {!view ? (
@@ -313,33 +234,37 @@ export function Study4Tab() {
         />
       )}
 
-      <Dialog open={sessionFor !== null} onOpenChange={(open) => !open && setSessionFor(null)}>
+      <Dialog open={bridgeOpen} onOpenChange={setBridgeOpen}>
         <DialogContent>
-          {sessionFor && (
-            <>
-              <DialogHeader>
-                <DialogTitle>{t(`session.${sessionFor}.title`)}</DialogTitle>
-                <DialogDescription>{t(`session.${sessionFor}.description`)}</DialogDescription>
-              </DialogHeader>
-              <ol className="list-decimal space-y-1 pl-5 text-sm">
-                {(t.raw(`session.${sessionFor}.steps`) as string[]).map((step) => (
-                  <li key={step}>{step}</li>
-                ))}
-              </ol>
-              <Input
-                type="password"
-                autoComplete="off"
-                value={sessionValue}
-                onChange={(e) => setSessionValue(e.target.value)}
-                placeholder={t(`session.${sessionFor}.placeholder`)}
-              />
-              <DialogFooter>
-                <Button onClick={() => void saveSession()} disabled={!sessionValue.trim()}>
-                  {t("session.save")}
-                </Button>
-              </DialogFooter>
-            </>
+          <DialogHeader>
+            <DialogTitle>{t("bridge.title")}</DialogTitle>
+            <DialogDescription>{t("bridge.description")}</DialogDescription>
+          </DialogHeader>
+          <ol className="list-decimal space-y-1 pl-5 text-sm">
+            {(t.raw("bridge.steps") as string[]).map((step) => (
+              <li key={step}>{step}</li>
+            ))}
+          </ol>
+          {bookmarklet && (
+            <div className="space-y-2 rounded-md border p-3 text-center">
+              <a
+                ref={(el) => el?.setAttribute("href", bookmarklet)}
+                onClick={(e) => e.preventDefault()}
+                className="inline-flex items-center gap-2 rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground"
+              >
+                <Bookmark className="h-4 w-4" />
+                {t("bridge.link")}
+              </a>
+              <p className="text-xs text-muted-foreground">{t("bridge.drag")}</p>
+            </div>
           )}
+          <DialogFooter className="items-center gap-2">
+            {data?.bridge && <p className="text-xs text-muted-foreground">{t("bridge.recreateHint")}</p>}
+            <Button onClick={() => void createBookmarklet()} disabled={creating}>
+              {creating && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              {t(data?.bridge ? "bridge.recreate" : "bridge.create")}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

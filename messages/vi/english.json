@@ -347,9 +347,8 @@
             "newQuiz": "Làm bài mới"
         },
         "Study4": {
-            "urlPlaceholder": "Dán link kết quả study4 (…/results/…) hoặc DOL (…/test-result/…)",
+            "urlPlaceholder": "Dán link kết quả study4 (…/results/…)",
             "import": "Import",
-            "imported": "Đã import {questions} câu, {wrong} câu sai.",
             "reading": "Reading",
             "listening": "Listening",
             "passageLabel": "Passage {n}",
@@ -358,38 +357,27 @@
             "deleteAttempt": "Xoá bài thi",
             "deleteConfirm": "Xoá bài \"{title}\" cùng toàn bộ ghi chú của nó?",
             "errors": {
-                "invalidUrl": "Link không hợp lệ. Cần link kết quả study4 (study4.com/tests/…/results/…) hoặc DOL (tuhoc.dolenglish.vn/…/test-result/…).",
-                "noSession": "Chưa có phiên {source}. Hãy thêm phiên đăng nhập trước.",
-                "sessionExpired": "Phiên {source} đã hết hạn. Hãy cập nhật phiên mới.",
-                "fetchFailed": "Không tải được dữ liệu từ {source}.",
-                "parseFailed": "Không đọc được câu hỏi từ trang này.",
+                "invalidUrl": "Link không hợp lệ. Cần link kết quả study4 (study4.com/tests/…/results/…).",
                 "serverError": "Có lỗi xảy ra, thử lại sau.",
-                "exists": "Bài này đã tồn tại."
+                "useBookmarklet": "study4 chặn server tải kết quả. Hãy mở trang kết quả trên study4 rồi bấm bookmarklet.",
+                "dolUnsupported": "Chưa hỗ trợ nhập bài DOL, sẽ có bookmarklet cho DOL sau."
             },
-            "session": {
-                "button": "Phiên {source}",
-                "missing": "Chưa có phiên {source} — bấm \"Phiên {source}\" để thêm trước khi import.",
-                "study4": {
-                    "title": "Phiên đăng nhập study4",
-                    "description": "Kết quả thi study4 chỉ xem được khi đã đăng nhập, nên cần cookie sessionid của bạn. Cookie được lưu lại để lần sau không phải nhập nữa.",
-                    "steps": [
-                        "Mở study4.com trên trình duyệt (đã đăng nhập).",
-                        "Nhấn F12 → tab Application → Cookies → https://study4.com.",
-                        "Copy giá trị của cookie sessionid và dán vào ô dưới."
-                    ],
-                    "placeholder": "Giá trị sessionid"
-                },
-                "dol": {
-                    "title": "Phiên đăng nhập DOL",
-                    "description": "API kết quả của DOL cần token đăng nhập (Bearer). Token có hạn khoảng 60 ngày và được lưu lại để lần sau không phải nhập nữa.",
-                    "steps": [
-                        "Mở một trang kết quả trên tuhoc.dolenglish.vn (đã đăng nhập).",
-                        "Nhấn F12 → tab Network, tải lại trang, chọn request user-test/….",
-                        "Ở Request Headers, copy giá trị của header authorization (có hoặc không kèm chữ Bearer) và dán vào ô dưới."
-                    ],
-                    "placeholder": "Token authorization"
-                },
-                "save": "Lưu"
+            "bridge": {
+                "button": "Bookmarklet",
+                "title": "Bookmarklet study4",
+                "description": "study4 chặn server của app, nên kết quả được tải ngay trong trình duyệt của bạn (đã đăng nhập study4) rồi gửi về app.",
+                "steps": [
+                    "Bấm \"Tạo bookmarklet\" rồi kéo link hiện ra lên thanh bookmark.",
+                    "Mở một trang kết quả trên study4 (…/results/…) và bấm bookmarklet để nhập bài đó.",
+                    "Hoặc bấm bookmarklet ở trang bất kỳ khác của study4 để nhập tất cả bài chưa có.",
+                    "Quay lại tab này, dữ liệu sẽ tự cập nhật."
+                ],
+                "create": "Tạo bookmarklet",
+                "recreate": "Tạo lại bookmarklet",
+                "recreateHint": "Tạo lại sẽ làm bookmarklet cũ hết hiệu lực.",
+                "link": "study4 → Blog",
+                "drag": "Kéo link này lên thanh bookmark. Link chứa mã riêng của bạn, đừng chia sẻ.",
+                "missing": "Chưa có bookmarklet study4. Bấm \"Bookmarklet\" để tạo."
             },
             "columns": {
                 "test": "Đề",
@@ -462,9 +450,6 @@
                 "unclassified": "Chưa phân loại"
             },
             "columnsToggle": "Cột",
-            "sync": "Lấy tất cả",
-            "syncing": "Đang import {done}/{total}…",
-            "synced": "Đã thêm {added} bài, bỏ qua {existing} bài đã có, lỗi {failed} bài.",
             "views": {
                 "sheet": "Sheet",
                 "stats": "Thống kê"
@@ -512,7 +497,6 @@
                 "deleteConfirm": "Xoá loại lỗi \"{name}\"?",
                 "deleteUsed": "Xoá loại lỗi \"{name}\"? {count} câu đang dùng sẽ chuyển về Chưa phân loại."
             },
-            "sourceLabel": "Nguồn",
             "saveMistakes": "Lưu loại lỗi ({n})",
             "mistakesSaved": "Đã lưu {n} loại lỗi."
         }

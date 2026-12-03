@@ -13,7 +13,7 @@ import type {
   Study4WrongAnswer,
 } from "@/src/declaration/study4";
 
-export const SESSION_KEYS: Record<Study4Source, string> = { study4: "study4_session", dol: "dol_session" };
+export const STUDY4_BRIDGE_KEY = "study4_bridge";
 
 export const ensureStudy4Tables = once(async function ensureStudy4Tables() {
   await ensureEnglishTables();
@@ -127,7 +127,7 @@ export async function saveAttempt(userId: number, attempt: Study4ParsedAttempt):
   return attemptId;
 }
 
-export async function getOverview(userId: number): Promise<Omit<Study4Overview, "sessions" | "mistakeTypes">> {
+export async function getOverview(userId: number): Promise<Omit<Study4Overview, "bridge" | "mistakeTypes">> {
   const [attemptRows, wrongRows, statRows, partRows] = await sql.transaction([
     sql`
       SELECT id, source, external_id, test_key, title, url, skill, score, total, band, duration,

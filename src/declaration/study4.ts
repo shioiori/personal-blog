@@ -143,5 +143,5 @@ export interface Study4Overview {
   typeStats: Study4TypeStat[];
   partScores: Study4PartScore[];
   mistakeTypes: Study4MistakeTypeDef[];
-  sessions: Record<Study4Source, boolean>;
+  bridge: boolean;
 }
