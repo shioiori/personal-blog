@@ -381,7 +381,6 @@
             },
             "columns": {
                 "test": "Test",
-                "source": "Source",
                 "date": "Date",
                 "passage": "Passage",
                 "part": "Part",
@@ -453,14 +452,6 @@
             "views": {
                 "sheet": "Sheet",
                 "stats": "Statistics"
-            },
-            "filters": {
-                "allSources": "All sources",
-                "kind": {
-                    "all": "All test kinds",
-                    "practice": "Practice",
-                    "full": "Full test"
-                }
             },
             "band": {
                 "all": "All",

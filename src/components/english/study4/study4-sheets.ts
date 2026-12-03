@@ -3,7 +3,6 @@ import {
   type Study4MistakeTypeDef,
   type Study4Overview,
   type Study4Skill,
-  type Study4Source,
   type Study4WrongAnswer,
 } from "@/src/declaration/study4";
 
@@ -13,7 +12,6 @@ export const SKILLS: Study4Skill[] = ["reading", "listening"];
 
 export const ANSWER_COLUMNS = [
   "test",
-  "source",
   "date",
   "part",
   "number",
@@ -71,28 +69,9 @@ const LOCKED = {
 
 export const UNCLASSIFIED = "unclassified";
 
-export const SOURCE_LABELS: Record<Study4Source, string> = { study4: "study4", dol: "DOL" };
-
 export const attemptDate = (a: Study4Attempt) => a.takenAt ?? a.importedAt.slice(0, 10);
 
 export const isFullTest = (a: Study4Attempt) => !a.kind || /full/i.test(a.kind);
-
-export const KIND_FILTERS = ["all", "practice", "full"] as const;
-
-export interface Study4ViewFilter {
-  source: "all" | Study4Source;
-  kind: (typeof KIND_FILTERS)[number];
-}
-
-export function applyViewFilter(data: Study4Overview, f: Study4ViewFilter): Study4Overview {
-  if (f.source === "all" && f.kind === "all") return data;
-  const attempts = data.attempts.filter(
-    (a) => (f.source === "all" || a.source === f.source) && (f.kind === "all" || (f.kind === "full") === isFullTest(a)),
-  );
-  const ids = new Set(attempts.map((a) => a.id));
-  const keep = <T extends { attemptId: number }>(rows: T[]) => rows.filter((r) => ids.has(r.attemptId));
-  return { ...data, attempts, wrong: keep(data.wrong), typeStats: keep(data.typeStats), partScores: keep(data.partScores) };
-}
 
 export const shortKind = (a: Study4Attempt) =>
   a.kind && !isFullTest(a) ? a.kind.replace(/Passage\s*/gi, "P").replace(/Recording\s*/gi, "R") : "";
@@ -139,7 +118,6 @@ export function buildAnswerSheet(
       `<a href="${escapeHtml(a.url)}" target="_blank" rel="noreferrer">${escapeHtml(a.title)}</a>${
         shortKind(a) ? `<div style="font-size:11px;opacity:.7">${escapeHtml(shortKind(a))}</div>` : ""
       }`,
-      SOURCE_LABELS[a.source],
       a.takenAt ?? "",
       t(skill === "reading" ? "passageLabel" : "partLabel", { n: w.part }),
       w.number,
@@ -162,7 +140,7 @@ export function buildAnswerSheet(
   const ro = { readOnly: true };
   const empty = data.length === 0;
   const widths: Record<(typeof ANSWER_COLUMNS)[number], number> = {
-    test: 220, source: 80, date: 95, part: 90, number: 50, qtype: 190, question: 280, yours: 130, correct: 130,
+    test: 220, date: 95, part: 90, number: 50, qtype: 190, question: 280, yours: 130, correct: 130,
     location: 130, keywords: 300, mistake: 210, note: 260, excerpt: 380, explanation: 420,
   };
 
@@ -190,7 +168,7 @@ export function buildAnswerSheet(
           ...base,
           ...ro,
           ...(name === "test" ? { type: "html" as const } : {}),
-          ...(["source", "date", "part", "number"].includes(name) ? { align: "center" as const } : {}),
+          ...(["date", "part", "number"].includes(name) ? { align: "center" as const } : {}),
         };
       }),
     ],

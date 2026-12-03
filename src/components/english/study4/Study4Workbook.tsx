@@ -36,21 +36,19 @@ export function Study4Workbook({
   version,
   initialSkill,
   hiddenColumns,
-  filterKey,
   onPatch,
 }: {
   data: Study4Overview;
   version: number;
   initialSkill: Study4Skill;
   hiddenColumns: number[];
-  filterKey: string;
   onPatch: (id: number, patch: AnswerPatch) => void;
 }) {
   const t = useTranslations("English.Study4") as Translate;
   const hostRef = useRef<HTMLDivElement>(null);
   const sheetsRef = useRef<Worksheet[]>([]);
   const appliedHidden = useRef<number[]>([]);
-  const activeTab = useRef<{ version: number; index: number } | null>(null);
+  const activeTab = useRef<number | null>(null);
   const latest = useRef({ data, t, initialSkill, hiddenColumns, onPatch });
   latest.current = { data, t, initialSkill, hiddenColumns, onPatch };
 
@@ -104,10 +102,13 @@ export function Study4Workbook({
           }
         },
         contextMenu: (instance, _col, _row, _event, items) => (skillOfSheet(instance) ? items : []),
+        onload: (instance) => {
+          if (cancelled) return;
+          sheetsRef.current = instance.worksheets;
+          appliedHidden.current = [];
+          applyHidden(latest.current.hiddenColumns);
+        },
       });
-      sheetsRef.current = sheets;
-      appliedHidden.current = [];
-      applyHidden(latest.current.hiddenColumns);
 
       const openOnClick = (e: MouseEvent) => {
         const td = (e.target as Element).closest<HTMLTableCellElement>(`td[data-x="${COL.mistake}"]`);
@@ -117,11 +118,11 @@ export function Study4Workbook({
       };
       container.addEventListener("click", openOnClick);
 
-      const keep = activeTab.current?.version === version ? activeTab.current.index : -1;
-      sheets[0].openWorksheet(keep >= 0 ? keep : SKILLS.indexOf(initialSkill));
+      sheets[0].openWorksheet(activeTab.current ?? SKILLS.indexOf(initialSkill));
 
       destroy = () => {
-        activeTab.current = { version, index: selectedTabIndex(container) };
+        const index = selectedTabIndex(container);
+        if (index >= 0) activeTab.current = index;
         container.removeEventListener("click", openOnClick);
         sheetsRef.current = [];
         jspreadsheet.destroy(container as jspreadsheetType.JspreadsheetInstanceElement, true);
@@ -133,7 +134,7 @@ export function Study4Workbook({
       cancelled = true;
       destroy();
     };
-  }, [version, filterKey]);
+  }, [version]);
 
   useEffect(() => {
     applyHidden(hiddenColumns);

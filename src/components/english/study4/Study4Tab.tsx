@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { BarChart3, Bookmark, Loader2, Save, Table2, Tags } from "lucide-react";
 import { Button } from "@/src/components/ui/Button";
@@ -11,9 +11,9 @@ import { detectStudy4Source, type Study4Attempt, type Study4MistakeType, type St
 import { Study4Workbook, type AnswerPatch } from "./Study4Workbook";
 import { Study4ColumnToggle, readHiddenColumns, writeHiddenColumns } from "./Study4ColumnToggle";
 import { Study4Charts } from "./Study4Charts";
-import { Study4ViewFilters } from "./Study4ViewFilters";
 import { Study4MistakeTypesDialog } from "./Study4MistakeTypesDialog";
-import { applyViewFilter, type Study4ViewFilter } from "./study4-sheets";
+
+const INITIAL_SKILL: Study4Skill = "reading";
 
 function bookmarkletHref(token: string, lang: string) {
   const src = `${window.location.origin}/study4-bridge.js`;
@@ -30,15 +30,12 @@ export function Study4Tab() {
   const [bookmarklet, setBookmarklet] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [typesOpen, setTypesOpen] = useState(false);
-  const [skill, setSkill] = useState<Study4Skill>("reading");
   const [version, setVersion] = useState(0);
   const [hidden, setHidden] = useState<number[]>([]);
-  const [filter, setFilter] = useState<Study4ViewFilter>({ source: "all", kind: "all" });
   const [pendingCount, setPendingCount] = useState(0);
   const [saving, setSaving] = useState(false);
   const pending = useRef(new Map<number, Study4MistakeType | null>());
   const attemptCount = useRef<number | null>(null);
-  const view = useMemo(() => data && applyViewFilter(data, filter), [data, filter]);
 
   const load = useCallback(async (onlyIfChanged = false) => {
     const res = await fetch("/api/english/study4");
@@ -183,14 +180,13 @@ export function Study4Tab() {
         )}
       </div>
 
-      {!view ? (
+      {!data ? (
         <div className="flex h-40 items-center justify-center text-muted-foreground">
           <Loader2 className="h-5 w-5 animate-spin" />
         </div>
       ) : (
         <div className="space-y-4">
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <Study4ViewFilters filter={filter} onChange={setFilter} />
+          <div className="flex justify-end">
             <Button type="button" disabled={!pendingCount || saving} onClick={() => void saveMistakes()}>
               {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
               {t("saveMistakes", { n: pendingCount })}
@@ -209,16 +205,15 @@ export function Study4Tab() {
             </TabsList>
             <TabsContent value="sheet" forceMount className="data-[state=inactive]:hidden">
               <Study4Workbook
-                data={view}
+                data={data}
                 version={version}
-                initialSkill={skill}
+                initialSkill={INITIAL_SKILL}
                 hiddenColumns={hidden}
-                filterKey={JSON.stringify(filter)}
                 onPatch={patchAnswer}
               />
             </TabsContent>
             <TabsContent value="stats">
-              <Study4Charts data={view} initialSkill={skill} onDeleteAttempt={(attempt) => void deleteAttempt(attempt)} />
+              <Study4Charts data={data} initialSkill={INITIAL_SKILL} onDeleteAttempt={(attempt) => void deleteAttempt(attempt)} />
             </TabsContent>
           </Tabs>
         </div>
@@ -229,7 +224,7 @@ export function Study4Tab() {
           open={typesOpen}
           onOpenChange={setTypesOpen}
           mistakeTypes={data.mistakeTypes}
-          initialSkill={skill}
+          initialSkill={INITIAL_SKILL}
           onChanged={load}
         />
       )}

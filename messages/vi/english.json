@@ -381,7 +381,6 @@
             },
             "columns": {
                 "test": "Đề",
-                "source": "Nguồn",
                 "date": "Ngày làm",
                 "passage": "Passage",
                 "part": "Part",
@@ -453,14 +452,6 @@
             "views": {
                 "sheet": "Sheet",
                 "stats": "Thống kê"
-            },
-            "filters": {
-                "allSources": "Tất cả nguồn",
-                "kind": {
-                    "all": "Tất cả loại bài",
-                    "practice": "Luyện tập",
-                    "full": "Full test"
-                }
             },
             "band": {
                 "all": "Tất cả",
