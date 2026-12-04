@@ -88,10 +88,26 @@
   z-index: 60;
 }
 
-.study4-workbook .jss_worksheet > tbody > tr > td:not(:first-child):not(.readonly) {
+.study4-workbook .jss_worksheet > tbody > tr > td:not(:first-child):not(.readonly),
+.study4-workbook .jss_worksheet > tbody > tr > td.study4-editable {
   background-color: #fffdf0;
 }
 
-.dark .study4-workbook .jss_worksheet > tbody > tr > td:not(:first-child):not(.readonly) {
+.dark .study4-workbook .jss_worksheet > tbody > tr > td:not(:first-child):not(.readonly),
+.dark .study4-workbook .jss_worksheet > tbody > tr > td.study4-editable {
   background-color: hsl(48 40% 11%);
+}
+
+.study4-workbook td.study4-row-draggable {
+  cursor: grab;
+}
+
+.study4-workbook .study4-dragging,
+.study4-workbook .study4-dragging td {
+  cursor: grabbing;
+  user-select: none;
+}
+
+.study4-workbook tr.study4-drop-target > td {
+  box-shadow: inset 0 2px 0 hsl(var(--primary));
 }

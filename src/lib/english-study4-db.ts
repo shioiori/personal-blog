@@ -1,9 +1,12 @@
 import { sql, once } from "./db";
 import { ensureEnglishTables } from "./english-db";
 import viMessages from "@/messages/vi/english.json";
-import { STUDY4_DEFAULT_MISTAKE_TYPES } from "@/src/declaration/study4";
+import { MANUAL_TEST_TOTAL, STUDY4_DEFAULT_MISTAKE_TYPES, STUDY4_MANUAL_ANSWER_FIELDS } from "@/src/declaration/study4";
+import { bandFromScore } from "@/src/components/english/study4/study4-band";
 import type {
+  Study4AnswerPatch,
   Study4Attempt,
+  Study4AttemptSource,
   Study4Overview,
   Study4MistakeType,
   Study4MistakeTypeDef,
@@ -79,6 +82,18 @@ export const ensureStudy4Tables = once(async function ensureStudy4Tables() {
         PRIMARY KEY (user_id, skill, id)
       )
     `,
+    sql`ALTER TABLE english_study4_attempts ADD COLUMN IF NOT EXISTS manual BOOLEAN NOT NULL DEFAULT false`,
+    sql`ALTER TABLE english_study4_attempts ADD COLUMN IF NOT EXISTS source_label TEXT NOT NULL DEFAULT ''`,
+    sql`ALTER TABLE english_study4_answers ADD COLUMN IF NOT EXISTS position INT`,
+    sql`
+      UPDATE english_study4_answers ans SET position = r.rn
+      FROM (
+        SELECT x.id, ROW_NUMBER() OVER (PARTITION BY x.attempt_id ORDER BY x.number)::int AS rn
+        FROM english_study4_answers x JOIN english_study4_attempts a ON a.id = x.attempt_id
+        WHERE a.manual AND x.position IS NULL
+      ) r
+      WHERE ans.id = r.id
+    `,
   ]);
 });
 
@@ -131,7 +146,7 @@ export async function getOverview(userId: number): Promise<Omit<Study4Overview, 
   const [attemptRows, wrongRows, statRows, partRows] = await sql.transaction([
     sql`
       SELECT id, source, external_id, test_key, title, url, skill, score, total, band, duration,
-             to_char(taken_at, 'YYYY-MM-DD') AS taken_at, kind, imported_at
+             to_char(taken_at, 'YYYY-MM-DD') AS taken_at, kind, imported_at, manual, source_label
       FROM english_study4_attempts WHERE user_id = ${userId}
       ORDER BY COALESCE(taken_at, imported_at::date), imported_at
     `,
@@ -139,7 +154,7 @@ export async function getOverview(userId: number): Promise<Omit<Study4Overview, 
       SELECT ans.* FROM english_study4_answers ans
       JOIN english_study4_attempts a ON a.id = ans.attempt_id
       WHERE a.user_id = ${userId} AND NOT ans.is_correct
-      ORDER BY COALESCE(a.taken_at, a.imported_at::date) DESC, a.id DESC, ans.number
+      ORDER BY COALESCE(a.taken_at, a.imported_at::date) DESC, a.id DESC, ans.position, ans.number
     `,
     sql`
       SELECT ans.attempt_id, ans.qtype, COUNT(*)::int AS total, COUNT(*) FILTER (WHERE NOT ans.is_correct)::int AS wrong
@@ -160,7 +175,9 @@ export async function getOverview(userId: number): Promise<Omit<Study4Overview, 
   return {
     attempts: attemptRows.map((r) => ({
       id: r.id as number,
-      source: r.source as Study4Source,
+      source: r.source as Study4AttemptSource,
+      manual: r.manual as boolean,
+      sourceLabel: r.source_label as string,
       externalId: r.external_id as string,
       testKey: r.test_key as string,
       title: r.title as string,
@@ -178,6 +195,7 @@ export async function getOverview(userId: number): Promise<Omit<Study4Overview, 
       id: r.id as number,
       attemptId: r.attempt_id as number,
       number: r.number as number,
+      position: (r.position as number | null) ?? null,
       part: r.part as number,
       qtype: r.qtype as string,
       question: r.question as string,
@@ -206,18 +224,97 @@ export async function getOverview(userId: number): Promise<Omit<Study4Overview, 
   };
 }
 
-export async function updateAnswer(
+export async function createManualAttempt(
   userId: number,
-  answerId: number,
-  patch: { mistakeType?: Study4MistakeType | null; note?: string },
+  input: { skill: Study4Skill; title: string; url: string; sourceLabel: string; wrongCount: number; takenAt: string; band: number | null },
+): Promise<number> {
+  const externalId = `manual-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+  const [row] = await sql`
+    WITH a AS (
+      INSERT INTO english_study4_attempts
+        (user_id, source, external_id, test_key, title, url, skill, score, total, band, taken_at, manual, source_label)
+      VALUES
+        (${userId}, 'manual', ${externalId}, ${externalId}, ${input.title}, ${input.url}, ${input.skill},
+         ${MANUAL_TEST_TOTAL - input.wrongCount}, ${MANUAL_TEST_TOTAL}, ${input.band}, ${input.takenAt}::date, true, ${input.sourceLabel})
+      RETURNING id
+    ), answers AS (
+      INSERT INTO english_study4_answers (attempt_id, number, position, part, qtype, is_correct)
+      SELECT a.id, n - ${input.wrongCount}::int - 1, n, 1, '', false
+      FROM a, generate_series(1, ${input.wrongCount}::int) AS n
+    )
+    SELECT id FROM a
+  `;
+  return row.id as number;
+}
+
+export async function updateManualAttempt(
+  userId: number,
+  attemptId: number,
+  patch: { title?: string; url?: string; sourceLabel?: string; wrongCount?: number },
 ): Promise<boolean> {
+  const wrong = patch.wrongCount ?? null;
+  const band = (skill: Study4Skill) => (wrong === null ? null : bandFromScore(skill, MANUAL_TEST_TOTAL - wrong, MANUAL_TEST_TOTAL));
+  const rows = await sql`
+    WITH a AS (
+      UPDATE english_study4_attempts SET
+        title = COALESCE(${patch.title ?? null}::text, title),
+        url = COALESCE(${patch.url ?? null}::text, url),
+        source_label = COALESCE(${patch.sourceLabel ?? null}::text, source_label),
+        score = COALESCE(${MANUAL_TEST_TOTAL}::int - ${wrong}::int, score),
+        band = CASE WHEN ${wrong}::int IS NULL THEN band
+                    WHEN skill = 'reading' THEN ${band("reading")}::real
+                    ELSE ${band("listening")}::real END
+      WHERE id = ${attemptId} AND user_id = ${userId} AND manual
+      RETURNING id
+    ), cur AS (
+      SELECT COUNT(*)::int AS n, LEAST(MIN(number), 0) AS lo, COALESCE(MAX(position), 0) AS hi
+      FROM english_study4_answers WHERE attempt_id IN (SELECT id FROM a)
+    ), del AS (
+      DELETE FROM english_study4_answers WHERE id IN (
+        SELECT id FROM english_study4_answers WHERE attempt_id IN (SELECT id FROM a)
+        ORDER BY position DESC, number DESC LIMIT GREATEST((SELECT n FROM cur) - ${wrong}::int, 0)
+      )
+    ), ins AS (
+      INSERT INTO english_study4_answers (attempt_id, number, position, part, qtype, is_correct)
+      SELECT a.id, cur.lo - g, cur.hi + g, 1, '', false
+      FROM a, cur, generate_series(1, ${wrong}::int - cur.n) AS g
+    )
+    SELECT id FROM a
+  `;
+  return rows.length > 0;
+}
+
+export async function reorderManualAnswers(userId: number, attemptId: number, ids: number[]): Promise<boolean> {
+  const rows = await sql`
+    UPDATE english_study4_answers ans SET position = o.pos
+    FROM unnest(${ids}::int[]) WITH ORDINALITY AS o(id, pos), english_study4_attempts a
+    WHERE ans.id = o.id AND ans.attempt_id = ${attemptId} AND a.id = ans.attempt_id AND a.user_id = ${userId} AND a.manual
+    RETURNING ans.id
+  `;
+  return rows.length === ids.length;
+}
+
+export async function updateAnswer(userId: number, answerId: number, patch: Study4AnswerPatch): Promise<boolean> {
   const mistakeType = patch.mistakeType ?? null;
+  const manualOnly = STUDY4_MANUAL_ANSWER_FIELDS.some((f) => patch[f] !== undefined);
+  const text = (v: string | undefined) => v ?? null;
   const rows = await sql`
     UPDATE english_study4_answers ans SET
       mistake_type = CASE WHEN ${patch.mistakeType !== undefined}::boolean THEN ${mistakeType}::text ELSE ans.mistake_type END,
-      note = COALESCE(${patch.note ?? null}::text, ans.note)
+      note = COALESCE(${text(patch.note)}::text, ans.note),
+      number = COALESCE(${patch.number ?? null}::int, ans.number),
+      part = COALESCE(${patch.part ?? null}::int, ans.part),
+      qtype = COALESCE(${text(patch.qtype)}::text, ans.qtype),
+      question = COALESCE(${text(patch.question)}::text, ans.question),
+      user_answer = COALESCE(${text(patch.userAnswer)}::text, ans.user_answer),
+      correct_answer = COALESCE(${text(patch.correctAnswer)}::text, ans.correct_answer),
+      location = COALESCE(${text(patch.location)}::text, ans.location),
+      keywords = COALESCE(${patch.keywords ? JSON.stringify(patch.keywords) : null}::jsonb, ans.keywords),
+      excerpt = COALESCE(${text(patch.excerpt)}::text, ans.excerpt),
+      explanation = COALESCE(${text(patch.explanation)}::text, ans.explanation)
     FROM english_study4_attempts a
     WHERE ans.id = ${answerId} AND a.id = ans.attempt_id AND a.user_id = ${userId}
+      AND (a.manual OR NOT ${manualOnly}::boolean)
       AND (
         ${mistakeType}::text IS NULL
         OR EXISTS (

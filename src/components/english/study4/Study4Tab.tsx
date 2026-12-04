@@ -2,15 +2,16 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { BarChart3, Bookmark, Loader2, Table2, Tags } from "lucide-react";
+import { BarChart3, Bookmark, Loader2, Plus, Table2, Tags } from "lucide-react";
 import { Button } from "@/src/components/ui/Button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/src/components/ui/Tabs";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/src/components/ui/Dialog";
-import type { Study4Attempt, Study4Overview, Study4Skill } from "@/src/declaration/study4";
-import { Study4Workbook, type AnswerPatch } from "./Study4Workbook";
+import type { Study4Attempt, Study4Overview, Study4PatchHandler, Study4Skill } from "@/src/declaration/study4";
+import { Study4Workbook } from "./Study4Workbook";
 import { Study4ColumnToggle, readHiddenColumns, writeHiddenColumns } from "./Study4ColumnToggle";
 import { Study4Charts } from "./Study4Charts";
 import { Study4MistakeTypesDialog } from "./Study4MistakeTypesDialog";
+import { Study4ManualTestDialog } from "./Study4ManualTestDialog";
 
 const INITIAL_SKILL: Study4Skill = "reading";
 
@@ -28,6 +29,8 @@ export function Study4Tab() {
   const [bookmarklet, setBookmarklet] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [typesOpen, setTypesOpen] = useState(false);
+  const [manualOpen, setManualOpen] = useState(false);
+  const [editing, setEditing] = useState<Study4Attempt | null>(null);
   const [version, setVersion] = useState(0);
   const [hidden, setHidden] = useState<number[]>([]);
   const attemptCount = useRef<number | null>(null);
@@ -76,13 +79,40 @@ export function Study4Tab() {
     writeHiddenColumns(next);
   }
 
-  function patchAnswer(id: number, patch: AnswerPatch) {
-    setData((d) => (d ? { ...d, wrong: d.wrong.map((w) => (w.id === id ? { ...w, ...patch } : w)) } : d));
-    void fetch(`/api/english/study4/answers/${id}`, {
+  const patch: Study4PatchHandler = async (kind, id, body) => {
+    setData((d) =>
+      !d ? d
+      : kind === "answers" ? { ...d, wrong: d.wrong.map((w) => (w.id === id ? { ...w, ...body } : w)) }
+      : { ...d, attempts: d.attempts.map((a) => (a.id === id ? { ...a, ...body } : a)) },
+    );
+    const res = await fetch(`/api/english/study4/${kind}/${id}`, {
       method: "PATCH",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify(patch),
+      body: JSON.stringify(body),
     });
+    if (!res.ok) {
+      setError(t("errors.serverError"));
+      await load();
+    }
+  };
+
+  const reorder = async (attemptId: number, ids: number[]) => {
+    setData((d) => d && { ...d, wrong: d.wrong.map((w) => (ids.includes(w.id) ? { ...w, position: ids.indexOf(w.id) + 1 } : w)) });
+    setVersion((v) => v + 1);
+    const res = await fetch(`/api/english/study4/attempts/${attemptId}`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ order: ids }),
+    });
+    if (!res.ok) {
+      setError(t("errors.serverError"));
+      await load();
+    }
+  };
+
+  function openManual(attempt: Study4Attempt | null) {
+    setEditing(attempt);
+    setManualOpen(true);
   }
 
   async function deleteAttempt(attempt: Study4Attempt) {
@@ -95,6 +125,10 @@ export function Study4Tab() {
     <div className="space-y-6">
       <div className="space-y-2">
         <div className="flex flex-wrap gap-2">
+          <Button type="button" onClick={() => openManual(null)} title={t("manual.add")}>
+            <Plus className="h-4 w-4" />
+            <span className="ml-2">{t("manual.add")}</span>
+          </Button>
           <Button type="button" variant="outline" onClick={() => setBridgeOpen(true)} title={t("bridge.button")}>
             <Bookmark className="h-4 w-4" />
             <span className="ml-2">{t("bridge.button")}</span>
@@ -126,7 +160,12 @@ export function Study4Tab() {
             </TabsTrigger>
           </TabsList>
           <TabsContent value="sheet" forceMount className="data-[state=inactive]:hidden">
-            <Study4Workbook data={data} version={version} initialSkill={INITIAL_SKILL} hiddenColumns={hidden} onPatch={patchAnswer} />
+            <Study4Workbook
+              data={data} version={version} initialSkill={INITIAL_SKILL} hiddenColumns={hidden}
+              onPatch={patch}
+              onEditTest={openManual}
+              onReorder={(attemptId, ids) => void reorder(attemptId, ids)}
+            />
           </TabsContent>
           <TabsContent value="stats">
             <Study4Charts data={data} initialSkill={INITIAL_SKILL} onDeleteAttempt={(attempt) => void deleteAttempt(attempt)} />
@@ -143,6 +182,14 @@ export function Study4Tab() {
           onChanged={load}
         />
       )}
+
+      <Study4ManualTestDialog
+        open={manualOpen}
+        attempt={editing}
+        initialSkill={INITIAL_SKILL}
+        onOpenChange={setManualOpen}
+        onSaved={load}
+      />
 
       <Dialog open={bridgeOpen} onOpenChange={setBridgeOpen}>
         <DialogContent>

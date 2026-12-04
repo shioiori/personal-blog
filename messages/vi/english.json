@@ -374,8 +374,28 @@
                 "drag": "Kéo link này lên thanh bookmark. Link chứa mã riêng của bạn, đừng chia sẻ.",
                 "missing": "Chưa có bookmarklet study4. Bấm \"Bookmarklet\" để tạo."
             },
+            "sources": {
+                "study4": "study4",
+                "dol": "DOL"
+            },
+            "manual": {
+                "add": "Thêm đề",
+                "addTitle": "Thêm đề tự nhập",
+                "addDescription": "Điểm = {max} − số câu sai, band tính như bình thường. Mỗi câu sai thành một dòng trống để bạn điền tiếp trong sheet.",
+                "editTitle": "Sửa đề",
+                "editDescription": "Đổi tên, link, nguồn hoặc số câu sai. Giảm số câu sai sẽ xoá các dòng cuối của đề trong sheet, kể cả dòng đã điền.",
+                "skill": "Kỹ năng",
+                "name": "Tên đề",
+                "url": "Link",
+                "wrongCount": "Số câu sai",
+                "save": "Lưu",
+                "invalidName": "Nhập tên đề.",
+                "invalidUrl": "Link phải bắt đầu bằng http:// hoặc https://.",
+                "invalidWrongCount": "Số câu sai phải từ 1 đến {max}."
+            },
             "columns": {
                 "test": "Đề",
+                "source": "Nguồn",
                 "date": "Ngày làm",
                 "passage": "Passage",
                 "part": "Part",

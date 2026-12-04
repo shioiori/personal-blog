@@ -374,8 +374,28 @@
                 "drag": "Drag this link to your bookmarks bar. It contains your personal key, so don't share it.",
                 "missing": "No study4 bookmarklet yet. Click \"Bookmarklet\" to create one."
             },
+            "sources": {
+                "study4": "study4",
+                "dol": "DOL"
+            },
+            "manual": {
+                "add": "Add test",
+                "addTitle": "Add a manual test",
+                "addDescription": "Score = {max} − wrong answers; band is calculated as usual. Each wrong answer becomes a blank row you can fill in on the sheet.",
+                "editTitle": "Edit test",
+                "editDescription": "Change the name, link, source or wrong answers. Lowering the wrong count deletes the test's last rows on the sheet, including filled ones.",
+                "skill": "Skill",
+                "name": "Test name",
+                "url": "Link",
+                "wrongCount": "Wrong answers",
+                "save": "Save",
+                "invalidName": "Enter a test name.",
+                "invalidUrl": "The link must start with http:// or https://.",
+                "invalidWrongCount": "Wrong answers must be between 1 and {max}."
+            },
             "columns": {
                 "test": "Test",
+                "source": "Source",
                 "date": "Date",
                 "passage": "Passage",
                 "part": "Part",

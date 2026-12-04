@@ -8,9 +8,10 @@ import "./study4-workbook.css";
 import { useEffect, useRef } from "react";
 import { useTranslations } from "next-intl";
 import type jspreadsheetType from "jspreadsheet-ce";
-import type { Study4MistakeType, Study4Overview, Study4Skill } from "@/src/declaration/study4";
+import type { Study4AnswerPatch, Study4Attempt, Study4MistakeType, Study4Overview, Study4PatchHandler, Study4Skill, Study4WrongAnswer } from "@/src/declaration/study4";
 import {
   COL,
+  MANUAL_FIELD_BY_COLUMN,
   SKILLS,
   buildAnswerSheet,
   buildStatsSheet,
@@ -19,9 +20,26 @@ import {
   type Translate,
 } from "./study4-sheets";
 
-export type AnswerPatch = { mistakeType: Study4MistakeType | null } | { note: string };
-
 type Worksheet = jspreadsheetType.WorksheetInstance;
+
+function parseManualField(field: keyof Study4AnswerPatch, value: string): Study4AnswerPatch | null {
+  if (field === "number" || field === "part") {
+    const n = Number(value.match(/\d+/)?.[0]);
+    return n > 0 ? { [field]: n } : null;
+  }
+  if (field === "keywords") {
+    return {
+      keywords: value
+        .split("\n")
+        .map((line) => {
+          const [question, ...passage] = line.split(/⇒|=>/);
+          return { question: question.trim(), passage: passage.join("⇒").trim() };
+        })
+        .filter((k) => k.question || k.passage),
+    };
+  }
+  return { [field]: value === "—" ? "" : value };
+}
 
 const alwaysHidden = (skill: Study4Skill, col: number) => skill === "reading" && col === COL.location;
 
@@ -37,20 +55,24 @@ export function Study4Workbook({
   initialSkill,
   hiddenColumns,
   onPatch,
+  onEditTest,
+  onReorder,
 }: {
   data: Study4Overview;
   version: number;
   initialSkill: Study4Skill;
   hiddenColumns: number[];
-  onPatch: (id: number, patch: AnswerPatch) => void;
+  onPatch: Study4PatchHandler;
+  onEditTest: (attempt: Study4Attempt) => void;
+  onReorder: (attemptId: number, ids: number[]) => void;
 }) {
   const t = useTranslations("English.Study4") as Translate;
   const hostRef = useRef<HTMLDivElement>(null);
   const sheetsRef = useRef<Worksheet[]>([]);
   const appliedHidden = useRef<number[]>([]);
   const activeTab = useRef<number | null>(null);
-  const latest = useRef({ data, t, initialSkill, hiddenColumns, onPatch });
-  latest.current = { data, t, initialSkill, hiddenColumns, onPatch };
+  const latest = useRef({ data, t, initialSkill, hiddenColumns, onPatch, onEditTest, onReorder });
+  latest.current = { data, t, initialSkill, hiddenColumns, onPatch, onEditTest, onReorder };
 
   function applyHidden(next: number[]) {
     const prev = appliedHidden.current;
@@ -73,6 +95,7 @@ export function Study4Workbook({
       if (cancelled) return;
       const { data, t, initialSkill } = latest.current;
       const live = data.wrong.map((w) => ({ ...w }));
+      const answerBuilt = SKILLS.map((s) => buildAnswerSheet(t, s, data.attempts, live, data.mistakeTypes));
       const statsBuilt = SKILLS.map((s) => buildStatsSheet(t, s, computeStats(s, data, live, t("mistakes.unclassified"))));
       const skillOfSheet = (instance: Worksheet) => SKILLS.find((_, i) => sheetsRef.current[i] === instance);
       const container = document.createElement("div");
@@ -81,20 +104,37 @@ export function Study4Workbook({
       const sheets: Worksheet[] = jspreadsheet(container, {
         tabs: true,
         about: false,
-        worksheets: [...SKILLS.map((s) => buildAnswerSheet(t, s, data.attempts, live, data.mistakeTypes)), ...statsBuilt.map((b) => b.sheet)],
+        worksheets: [...answerBuilt.map((b) => b.sheet), ...statsBuilt.map((b) => b.sheet)],
         onchange: (instance, _cell, colIndex, rowIndex, newValue) => {
           const skill = skillOfSheet(instance);
           const col = Number(colIndex);
-          if (!skill || (col !== COL.mistake && col !== COL.note)) return;
-          const id = Number(instance.getValueFromCoords(COL.id, Number(rowIndex)));
+          const field = MANUAL_FIELD_BY_COLUMN.get(col);
+          const row = Number(rowIndex);
+          if (skill && col === COL.source) {
+            const attempt = answerBuilt[SKILLS.indexOf(skill)].rowAttempts[row];
+            if (attempt?.manual) latest.current.onPatch("attempts", attempt.id, { sourceLabel: String(newValue ?? "").trim() });
+            return;
+          }
+          if (!skill || (!field && col !== COL.mistake && col !== COL.note)) return;
+          const id = Number(instance.getValueFromCoords(COL.id, row));
           const answer = live.find((w) => w.id === id);
           if (!answer) return;
-          if (col === COL.note) {
+          if (field) {
+            const patch = parseManualField(field, String(newValue ?? ""));
+            if (!patch) return;
+            Object.assign(answer, patch as Partial<Study4WrongAnswer>);
+            latest.current.onPatch("answers", id, patch);
+            if (field === "part") {
+              instance.parent.ignoreEvents = true;
+              instance.setValueFromCoords(col, row, latest.current.t(skill === "reading" ? "passageLabel" : "partLabel", { n: answer.part }), true);
+              instance.parent.ignoreEvents = false;
+            }
+          } else if (col === COL.note) {
             answer.note = String(newValue ?? "");
-            latest.current.onPatch(id, { note: answer.note });
+            latest.current.onPatch("answers", id, { note: answer.note });
           } else {
             answer.mistakeType = (String(newValue ?? "") || null) as Study4MistakeType | null;
-            latest.current.onPatch(id, { mistakeType: answer.mistakeType });
+            latest.current.onPatch("answers", id, { mistakeType: answer.mistakeType });
             const { mistakes } = computeStats(skill, latest.current.data, live, latest.current.t("mistakes.unclassified"));
             const statsSheet = sheets[statsSheetIndex(skill)];
             const start = statsBuilt[SKILLS.indexOf(skill)].mistakeStart;
@@ -105,6 +145,15 @@ export function Study4Workbook({
         onload: (instance) => {
           if (cancelled) return;
           sheetsRef.current = instance.worksheets;
+          answerBuilt.forEach(({ rowAttempts }, i) => {
+            const sheet = instance.worksheets[i];
+            rowAttempts.forEach((attempt, y) => {
+              if (attempt.manual) {
+                sheet.getCellFromCoords(COL.test, y)?.classList.add("study4-editable");
+                sheet.table.querySelector(`td.jss_row[data-y="${y}"]`)?.classList.add("study4-row-draggable");
+              } else [COL.source, ...MANUAL_FIELD_BY_COLUMN.keys()].forEach((x) => sheet.setReadOnly(sheet.getCellFromCoords(x, y), true));
+            });
+          });
           appliedHidden.current = [];
           applyHidden(latest.current.hiddenColumns);
         },
@@ -118,12 +167,66 @@ export function Study4Workbook({
       };
       container.addEventListener("click", openOnClick);
 
+      const hitAt = (e: MouseEvent, selector: string) => {
+        const td = (e.target as Element).closest<HTMLTableCellElement>(selector);
+        const index = td ? sheetsRef.current.slice(0, SKILLS.length).findIndex((s) => s?.table?.contains(td)) : -1;
+        const y = td?.dataset.y != null ? Number(td.dataset.y) : -1;
+        return { index, y, attempt: index >= 0 && y >= 0 ? answerBuilt[index].rowAttempts[y] : undefined };
+      };
+
+      const editTestOnDblClick = (e: MouseEvent) => {
+        const { attempt } = hitAt(e, `td[data-x="${COL.test}"]`);
+        if (!attempt?.manual) return;
+        e.preventDefault();
+        latest.current.onEditTest(latest.current.data.attempts.find((a) => a.id === attempt.id) ?? attempt);
+      };
+      container.addEventListener("dblclick", editTestOnDblClick);
+
+      let drag: { index: number; attemptId: number; from: number; to: number; row: Element | null } | null = null;
+      const startDrag = (e: MouseEvent) => {
+        if (e.button !== 0) return;
+        const { index, y, attempt } = hitAt(e, "td.jss_row");
+        if (!attempt?.manual) return;
+        e.preventDefault();
+        e.stopPropagation();
+        drag = { index, attemptId: attempt.id, from: y, to: y, row: null };
+        container.classList.add("study4-dragging");
+      };
+      const overDrag = (e: MouseEvent) => {
+        if (!drag) return;
+        const { index, y, attempt } = hitAt(e, "td[data-y]");
+        if (index !== drag.index || attempt?.id !== drag.attemptId) return;
+        drag.to = y;
+        drag.row?.classList.remove("study4-drop-target");
+        drag.row = (e.target as Element).closest("tr");
+        drag.row?.classList.add("study4-drop-target");
+      };
+      const endDrag = () => {
+        if (!drag) return;
+        const { index, attemptId, from, to, row } = drag;
+        drag = null;
+        row?.classList.remove("study4-drop-target");
+        container.classList.remove("study4-dragging");
+        if (from === to) return;
+        const ys = answerBuilt[index].rowAttempts.flatMap((a, y) => (a.id === attemptId ? [y] : []));
+        const ids = ys.map((y) => Number(sheetsRef.current[index].getValueFromCoords(COL.id, y)));
+        ids.splice(to - ys[0], 0, ...ids.splice(from - ys[0], 1));
+        latest.current.onReorder(attemptId, ids);
+      };
+      container.addEventListener("mousedown", startDrag, true);
+      container.addEventListener("mouseover", overDrag);
+      document.addEventListener("mouseup", endDrag);
+
       sheets[0].openWorksheet(activeTab.current ?? SKILLS.indexOf(initialSkill));
 
       destroy = () => {
         const index = selectedTabIndex(container);
         if (index >= 0) activeTab.current = index;
         container.removeEventListener("click", openOnClick);
+        container.removeEventListener("dblclick", editTestOnDblClick);
+        container.removeEventListener("mousedown", startDrag, true);
+        container.removeEventListener("mouseover", overDrag);
+        document.removeEventListener("mouseup", endDrag);
         sheetsRef.current = [];
         jspreadsheet.destroy(container as jspreadsheetType.JspreadsheetInstanceElement, true);
         container.remove();
