@@ -355,7 +355,10 @@
             "deleteAttempt": "Xoá bài thi",
             "deleteConfirm": "Xoá bài \"{title}\" cùng toàn bộ ghi chú của nó?",
             "errors": {
-                "serverError": "Có lỗi xảy ra, thử lại sau."
+                "serverError": "Có lỗi xảy ra, thử lại sau.",
+                "pasteReadOnly": "Không thể dán: vùng dán có ô không được chỉnh sửa hoặc vượt ra ngoài bảng.",
+                "pasteInvalidOption": "Không thể dán: \"{value}\" không có trong danh sách lựa chọn.",
+                "pasteEmptyOption": "Không thể dán: dạng câu không được để trống."
             },
             "bridge": {
                 "button": "Bookmarklet",

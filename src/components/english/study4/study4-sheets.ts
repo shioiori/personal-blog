@@ -6,6 +6,7 @@ import {
   type Study4Skill,
   type Study4WrongAnswer,
 } from "@/src/declaration/study4";
+import { canonicalQtypes } from "@/src/lib/qtype-canonical";
 
 export type Translate = (key: string, values?: Record<string, string | number>) => string;
 
@@ -56,6 +57,7 @@ export const COL = {
   source: colIndex("source"),
   date: colIndex("date"),
   part: colIndex("part"),
+  qtype: colIndex("qtype"),
   location: colIndex("location"),
   mistake: colIndex("mistake"),
   note: colIndex("note"),
@@ -184,6 +186,11 @@ export function buildAnswerSheet(
             type: "dropdown" as const,
             source: mistakeTypes.filter((m) => m.skill === skill).map((m) => ({ id: m.id, name: m.name })),
           };
+        }
+        if (name === "qtype" && !empty) {
+          const known = canonicalQtypes(skill);
+          const extra = [...new Set(rows.map((w) => w.qtype).filter((q) => q && !known.includes(q)))];
+          return { ...base, type: "dropdown" as const, source: [...known, ...extra], autocomplete: true };
         }
         if (name === "location" && skill === "reading") return { ...base, type: "hidden" as const };
         if (empty) return { ...base, ...ro };

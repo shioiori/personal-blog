@@ -43,6 +43,37 @@ function parseManualField(field: keyof Study4AnswerPatch, value: string): Study4
 
 const alwaysHidden = (skill: Study4Skill, col: number) => skill === "reading" && col === COL.location;
 
+/** Cells a paste starting at (x, y) would write to, mirroring jspreadsheet: hidden rows/columns are skipped. null = paste would grow the table. */
+function pasteTargets(sheet: Worksheet, x: number, y: number, rows: number, cols: number) {
+  const pick = (start: number, count: number, total: number, hidden: (i: number) => boolean) => {
+    const out: number[] = [];
+    for (let i = start; out.length < count; i++) {
+      if (i >= total) return null;
+      if (!hidden(i)) out.push(i);
+    }
+    return out;
+  };
+  const xs = pick(x, cols, sheet.headers.length, (i) => sheet.headers[i].style.display === "none");
+  const ys = pick(y, rows, sheet.rows.length, (i) => sheet.rows[i].element.style.display === "none");
+  return xs && ys ? { xs, ys } : null;
+}
+
+const isLocked = (sheet: Worksheet, x: number, y: number) =>
+  sheet.isReadOnly(x, y) || !!sheet.getCellFromCoords(x, y)?.classList.contains("readonly");
+
+type DropdownItem = string | { id: string | number; name: string };
+
+/** Maps a pasted dropdown value (id or display name, any case) to its stored id; undefined = not in the list. */
+function dropdownId(sheet: Worksheet, x: number, value: string) {
+  const source = (sheet.options.columns?.[x] as { source?: DropdownItem[] } | undefined)?.source ?? [];
+  const v = value.trim().toLowerCase();
+  for (const item of source) {
+    const { id, name } = typeof item === "object" ? item : { id: item, name: item };
+    if (String(id).toLowerCase() === v || name.toLowerCase() === v) return String(id);
+  }
+  return undefined;
+}
+
 function selectedTabIndex(root: Element) {
   const headers = root.querySelector(".jtabs-headers");
   if (!headers) return -1;
@@ -57,6 +88,7 @@ export function Study4Workbook({
   onPatch,
   onEditTest,
   onReorder,
+  onError,
 }: {
   data: Study4Overview;
   version: number;
@@ -65,14 +97,15 @@ export function Study4Workbook({
   onPatch: Study4PatchHandler;
   onEditTest: (attempt: Study4Attempt) => void;
   onReorder: (attemptId: number, ids: number[]) => void;
+  onError: (message: string | null) => void;
 }) {
   const t = useTranslations("English.Study4") as Translate;
   const hostRef = useRef<HTMLDivElement>(null);
   const sheetsRef = useRef<Worksheet[]>([]);
   const appliedHidden = useRef<number[]>([]);
   const activeTab = useRef<number | null>(null);
-  const latest = useRef({ data, t, initialSkill, hiddenColumns, onPatch, onEditTest, onReorder });
-  latest.current = { data, t, initialSkill, hiddenColumns, onPatch, onEditTest, onReorder };
+  const latest = useRef({ data, t, initialSkill, hiddenColumns, onPatch, onEditTest, onReorder, onError });
+  latest.current = { data, t, initialSkill, hiddenColumns, onPatch, onEditTest, onReorder, onError };
 
   function applyHidden(next: number[]) {
     const prev = appliedHidden.current;
@@ -140,6 +173,32 @@ export function Study4Workbook({
             const start = statsBuilt[SKILLS.indexOf(skill)].mistakeStart;
             mistakes.forEach((m, i) => statsSheet.setValueFromCoords(1, start + i, m.count, true));
           }
+        },
+        onbeforepaste: (instance, copied, colIndex, rowIndex) => {
+          const { onError, t } = latest.current;
+          const targets = skillOfSheet(instance) && copied.length
+            ? pasteTargets(instance, Number(colIndex), Number(rowIndex), copied.length, Math.max(...copied.map((r) => r.length)))
+            : null;
+          if (!targets || targets.ys.some((y) => targets.xs.some((x) => isLocked(instance, x, y)))) {
+            onError(t("errors.pasteReadOnly"));
+            return false;
+          }
+          const values = copied.map((row) => row.map((c) => String(c.value ?? "")));
+          for (const [r, y] of targets.ys.entries()) {
+            for (const [c, x] of targets.xs.entries()) {
+              if ((x !== COL.qtype && x !== COL.mistake) || values[r][c] === undefined) continue;
+              const raw = values[r][c].trim();
+              if (!raw && x === COL.mistake) continue;
+              const id = raw ? dropdownId(instance, x, raw) : undefined;
+              if (id === undefined) {
+                onError(raw ? t("errors.pasteInvalidOption", { value: raw }) : t("errors.pasteEmptyOption"));
+                return false;
+              }
+              values[r][c] = id;
+            }
+          }
+          onError(null);
+          return values as unknown as string;
         },
         contextMenu: (instance, _col, _row, _event, items) => (skillOfSheet(instance) ? items : []),
         onload: (instance) => {

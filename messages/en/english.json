@@ -355,7 +355,10 @@
             "deleteAttempt": "Delete test",
             "deleteConfirm": "Delete \"{title}\" and all of its notes?",
             "errors": {
-                "serverError": "Something went wrong, please try again."
+                "serverError": "Something went wrong, please try again.",
+                "pasteReadOnly": "Cannot paste: the target range includes read-only cells or goes past the edge of the sheet.",
+                "pasteInvalidOption": "Cannot paste: \"{value}\" is not one of the available options.",
+                "pasteEmptyOption": "Cannot paste: question type cannot be empty."
             },
             "bridge": {
                 "button": "Bookmarklet",

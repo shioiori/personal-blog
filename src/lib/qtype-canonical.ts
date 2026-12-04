@@ -44,3 +44,5 @@ const ALIASES: Record<Study4Skill, Record<string, string>> = {
 };
 
 export const canonicalQtype = (skill: Study4Skill, name: string) => ALIASES[skill][key(name)] ?? name.trim();
+
+export const canonicalQtypes = (skill: Study4Skill) => [...new Set(Object.values(ALIASES[skill]))];

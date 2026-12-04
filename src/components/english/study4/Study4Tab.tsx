@@ -165,6 +165,7 @@ export function Study4Tab() {
               onPatch={patch}
               onEditTest={openManual}
               onReorder={(attemptId, ids) => void reorder(attemptId, ids)}
+              onError={setError}
             />
           </TabsContent>
           <TabsContent value="stats">
