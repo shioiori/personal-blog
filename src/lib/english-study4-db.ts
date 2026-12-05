@@ -250,19 +250,27 @@ export async function createManualAttempt(
 export async function updateManualAttempt(
   userId: number,
   attemptId: number,
-  patch: { title?: string; url?: string; sourceLabel?: string; wrongCount?: number },
+  patch: { title?: string; url?: string; sourceLabel?: string; wrongCount?: number; skill?: Study4Skill },
 ): Promise<boolean> {
-  const wrong = patch.wrongCount ?? null;
+  let wrong = patch.wrongCount ?? null;
+  if (wrong === null && patch.skill) {
+    // Changing the skill alone still has to recompute the band from the current score.
+    const cur = await sql`SELECT score FROM english_study4_attempts WHERE id = ${attemptId} AND user_id = ${userId} AND manual`;
+    if (cur.length === 0) return false;
+    wrong = MANUAL_TEST_TOTAL - Number(cur[0].score);
+  }
   const band = (skill: Study4Skill) => (wrong === null ? null : bandFromScore(skill, MANUAL_TEST_TOTAL - wrong, MANUAL_TEST_TOTAL));
+  const newSkill = patch.skill ?? null;
   const rows = await sql`
     WITH a AS (
       UPDATE english_study4_attempts SET
+        skill = COALESCE(${newSkill}::text, skill),
         title = COALESCE(${patch.title ?? null}::text, title),
         url = COALESCE(${patch.url ?? null}::text, url),
         source_label = COALESCE(${patch.sourceLabel ?? null}::text, source_label),
         score = COALESCE(${MANUAL_TEST_TOTAL}::int - ${wrong}::int, score),
         band = CASE WHEN ${wrong}::int IS NULL THEN band
-                    WHEN skill = 'reading' THEN ${band("reading")}::real
+                    WHEN COALESCE(${newSkill}::text, skill) = 'reading' THEN ${band("reading")}::real
                     ELSE ${band("listening")}::real END
       WHERE id = ${attemptId} AND user_id = ${userId} AND manual
       RETURNING id
@@ -281,6 +289,17 @@ export async function updateManualAttempt(
     )
     SELECT id FROM a
   `;
+  if (rows.length > 0 && patch.skill) {
+    // Mistake types are per skill: drop the ones the new skill doesn't have.
+    await sql`
+      UPDATE english_study4_answers ans SET mistake_type = NULL
+      WHERE ans.attempt_id = ${attemptId} AND ans.mistake_type IS NOT NULL
+        AND NOT EXISTS (
+          SELECT 1 FROM english_study4_mistake_types t
+          WHERE t.user_id = ${userId} AND t.skill = ${patch.skill} AND t.id = ans.mistake_type
+        )
+    `;
+  }
   return rows.length > 0;
 }
 

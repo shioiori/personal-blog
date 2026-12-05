@@ -386,7 +386,7 @@
                 "addTitle": "Add a manual test",
                 "addDescription": "Score = {max} − wrong answers; band is calculated as usual. Each wrong answer becomes a blank row you can fill in on the sheet.",
                 "editTitle": "Edit test",
-                "editDescription": "Change the name, link, source or wrong answers. Lowering the wrong count deletes the test's last rows on the sheet, including filled ones.",
+                "editDescription": "Change the skill, name, link, source or wrong answers. Lowering the wrong count deletes the test's last rows on the sheet, including filled ones. Enter 0 wrong answers to delete the test.",
                 "skill": "Skill",
                 "name": "Test name",
                 "url": "Link",
@@ -394,7 +394,8 @@
                 "save": "Save",
                 "invalidName": "Enter a test name.",
                 "invalidUrl": "The link must start with http:// or https://.",
-                "invalidWrongCount": "Wrong answers must be between 1 and {max}."
+                "invalidWrongCount": "Wrong answers must be between 1 and {max}.",
+                "invalidWrongCountEdit": "Wrong answers must be between 0 and {max}. Enter 0 to delete the test."
             },
             "columns": {
                 "test": "Test",

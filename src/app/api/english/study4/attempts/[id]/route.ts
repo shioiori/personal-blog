@@ -8,7 +8,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const userId = await getUserId();
   if (!userId) return unauthorized();
   const { id } = await params;
-  const body = (await req.json()) as { title?: unknown; url?: unknown; sourceLabel?: unknown; wrongCount?: unknown; order?: unknown };
+  const body = (await req.json()) as { title?: unknown; url?: unknown; sourceLabel?: unknown; wrongCount?: unknown; skill?: unknown; order?: unknown };
   if (body.order !== undefined) {
     const order = body.order;
     if (!Array.isArray(order) || order.length === 0 || !order.every((v) => Number.isInteger(v) && v > 0)) {
@@ -25,17 +25,19 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   }
   const [title, url, sourceLabel] = [body.title, body.url, body.sourceLabel].map((v) => (typeof v === "string" ? v.trim() : undefined));
   const wrongCount = isManualWrongCount(body.wrongCount) ? body.wrongCount : undefined;
+  const skill = body.skill === "reading" || body.skill === "listening" ? body.skill : undefined;
   if (
     title === "" ||
+    (body.skill !== undefined && skill === undefined) ||
     (url !== undefined && !isHttpUrl(url)) ||
     (body.wrongCount !== undefined && wrongCount === undefined) ||
-    [title, url, sourceLabel, wrongCount].every((v) => v === undefined)
+    [title, url, sourceLabel, wrongCount, skill].every((v) => v === undefined)
   ) {
     return NextResponse.json({ error: "invalid" }, { status: 400 });
   }
   try {
     await ensureStudy4Tables();
-    const ok = await updateManualAttempt(userId, parseInt(id, 10), { title, url, sourceLabel, wrongCount });
+    const ok = await updateManualAttempt(userId, parseInt(id, 10), { title, url, sourceLabel, wrongCount, skill });
     return ok ? NextResponse.json({ ok: true }) : NextResponse.json({ error: "not found" }, { status: 404 });
   } catch (e) {
     logError("PATCH english/study4/attempts/[id]", e);

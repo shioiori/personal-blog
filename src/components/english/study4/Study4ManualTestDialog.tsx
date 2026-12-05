@@ -48,12 +48,23 @@ export function Study4ManualTestDialog({
     const wrong = Number(wrongCount);
     if (!title.trim()) return setError(t("manual.invalidName"));
     if (!isHttpUrl(url.trim())) return setError(t("manual.invalidUrl"));
-    if (!isManualWrongCount(wrong)) return setError(t("manual.invalidWrongCount", { max: MANUAL_TEST_TOTAL }));
+    const deleting = attempt !== null && wrongCount.trim() !== "" && wrong === 0;
+    if (!deleting && !isManualWrongCount(wrong)) {
+      return setError(t(attempt ? "manual.invalidWrongCountEdit" : "manual.invalidWrongCount", { max: MANUAL_TEST_TOTAL }));
+    }
+    if (deleting && !window.confirm(t("deleteConfirm", { title: attempt.title }))) return;
     setSaving(true);
     setError(null);
     try {
-      const fields = { title: title.trim(), url: url.trim(), sourceLabel: sourceLabel.trim(), wrongCount: wrong };
-      const body = attempt ? fields : { ...fields, skill, takenAt: new Date().toLocaleDateString("sv-SE") };
+      if (deleting) {
+        const res = await fetch(`/api/english/study4/attempts/${attempt.id}`, { method: "DELETE" });
+        if (!res.ok) throw new Error();
+        await onSaved();
+        onOpenChange(false);
+        return;
+      }
+      const fields = { title: title.trim(), url: url.trim(), sourceLabel: sourceLabel.trim(), wrongCount: wrong, skill };
+      const body = attempt ? fields : { ...fields, takenAt: new Date().toLocaleDateString("sv-SE") };
       const res = await fetch(attempt ? `/api/english/study4/attempts/${attempt.id}` : "/api/english/study4/attempts", {
         method: attempt ? "PATCH" : "POST",
         headers: { "content-type": "application/json" },
@@ -77,24 +88,22 @@ export function Study4ManualTestDialog({
             <DialogTitle>{t(attempt ? "manual.editTitle" : "manual.addTitle")}</DialogTitle>
             <DialogDescription>{t(attempt ? "manual.editDescription" : "manual.addDescription", { max: MANUAL_TEST_TOTAL })}</DialogDescription>
           </DialogHeader>
-          <div className={attempt ? "grid gap-3" : "grid grid-cols-2 gap-3"}>
-            {!attempt && (
-              <div className="space-y-1.5">
-                <Label>{t("manual.skill")}</Label>
-                <Select value={skill} onValueChange={(v) => setSkill(v as Study4Skill)}>
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {SKILLS.map((s) => (
-                      <SelectItem key={s} value={s}>
-                        {t(s)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            )}
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <Label>{t("manual.skill")}</Label>
+              <Select value={skill} onValueChange={(v) => setSkill(v as Study4Skill)}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {SKILLS.map((s) => (
+                    <SelectItem key={s} value={s}>
+                      {t(s)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
             <div className="space-y-1.5">
               <Label htmlFor="study4-manual-source">{t("columns.source")}</Label>
               <Input id="study4-manual-source" value={sourceLabel} onChange={(e) => setSourceLabel(e.target.value)} />
@@ -113,7 +122,7 @@ export function Study4ManualTestDialog({
             <Input
               id="study4-manual-wrong"
               type="number"
-              min={1}
+              min={attempt ? 0 : 1}
               max={MANUAL_TEST_TOTAL}
               value={wrongCount}
               onChange={(e) => setWrongCount(e.target.value)}

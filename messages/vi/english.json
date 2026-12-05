@@ -386,7 +386,7 @@
                 "addTitle": "Thêm đề tự nhập",
                 "addDescription": "Điểm = {max} − số câu sai, band tính như bình thường. Mỗi câu sai thành một dòng trống để bạn điền tiếp trong sheet.",
                 "editTitle": "Sửa đề",
-                "editDescription": "Đổi tên, link, nguồn hoặc số câu sai. Giảm số câu sai sẽ xoá các dòng cuối của đề trong sheet, kể cả dòng đã điền.",
+                "editDescription": "Đổi kỹ năng, tên, link, nguồn hoặc số câu sai. Giảm số câu sai sẽ xoá các dòng cuối của đề trong sheet, kể cả dòng đã điền. Nhập 0 câu sai để xoá đề.",
                 "skill": "Kỹ năng",
                 "name": "Tên đề",
                 "url": "Link",
@@ -394,7 +394,8 @@
                 "save": "Lưu",
                 "invalidName": "Nhập tên đề.",
                 "invalidUrl": "Link phải bắt đầu bằng http:// hoặc https://.",
-                "invalidWrongCount": "Số câu sai phải từ 1 đến {max}."
+                "invalidWrongCount": "Số câu sai phải từ 1 đến {max}.",
+                "invalidWrongCountEdit": "Số câu sai phải từ 0 đến {max}. Nhập 0 để xoá đề."
             },
             "columns": {
                 "test": "Đề",
