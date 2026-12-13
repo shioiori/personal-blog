@@ -9,6 +9,7 @@ import { Textarea } from "@/src/components/ui/Textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/src/components/ui/Dialog";
 import { Plus, X, RefreshCw, Pencil, Trash2, ImagePlus } from "lucide-react";
 import type { EnglishWord, EnglishSense } from "@/src/declaration/english";
+import { pickableGroups } from "@/src/utils/english-groups";
 import { useEnglishStudy } from "@/src/context/english";
 import { PronounceButton } from "./PronounceButton";
 import type { CambridgeCrawlData } from "./crawlData";
@@ -206,6 +207,13 @@ export function EditWordModal({ open, word, onClose, onDelete, startInEditMode, 
     const normalized = normalizeSourceUrlClient(url);
     return groups.find((g) => g.sourceUrl && normalizeSourceUrlClient(g.sourceUrl) === normalized)?.id ?? null;
   })();
+
+  // Groups a word can be added to directly: composite groups take their words
+  // from child groups; hidden ones only show while the word is in them.
+  const chipGroups = pickableGroups(
+    groups.filter((g) => !g.isComposite),
+    sourceGroupId ? [...selectedGroupIds, sourceGroupId] : selectedGroupIds
+  );
 
   function toggleGroupSelected(id: number) {
     if (id === sourceGroupId) return; // locked on while sourceUrl matches it
@@ -859,11 +867,11 @@ export function EditWordModal({ open, word, onClose, onDelete, startInEditMode, 
 
               <div className="space-y-1.5">
                 <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">{t("EditWord.categories")}</label>
-                {groups.length === 0 ? (
+                {chipGroups.length === 0 ? (
                   <p className="text-xs text-muted-foreground">{t("EditWord.noCategoriesYet")}</p>
                 ) : (
                   <div className="flex flex-wrap gap-1.5">
-                    {groups.map((g) => {
+                    {chipGroups.map((g) => {
                       const locked = g.id === sourceGroupId;
                       const active = locked || selectedGroupIds.has(g.id);
                       return (

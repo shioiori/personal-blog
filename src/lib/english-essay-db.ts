@@ -216,16 +216,22 @@ export async function setCategoryGroups(userId: number, category: EssayCategory,
 
 export async function listHighlightTerms(userId: number, categories: EssayCategory[], groupIds: number[]): Promise<string[]> {
   if (categories.length === 0 && groupIds.length === 0) return [];
+  // Composite groups contribute the words of all their descendant groups.
   const rows = await sql`
+    WITH RECURSIVE tree(id) AS (
+      SELECT g.id FROM english_word_groups g
+      WHERE g.user_id = ${userId} AND (
+        g.id = ANY(${groupIds}::int[])
+        OR g.id IN (SELECT group_id FROM english_essay_category_group WHERE user_id = ${userId} AND category = ANY(${categories}::text[]))
+      )
+      UNION
+      SELECT c.child_id FROM tree t JOIN english_word_group_children c ON c.parent_id = t.id
+    )
     SELECT DISTINCT w.word, w.alt_spelling, o.word AS origin_word, o.alt_spelling AS origin_alt
-    FROM english_word_groups g
-    JOIN english_word_group_members m ON m.group_id = g.id
+    FROM tree t
+    JOIN english_word_group_members m ON m.group_id = t.id
     JOIN english_words w ON w.id = m.word_id
     LEFT JOIN english_words o ON o.id = w.origin_word_id
-    WHERE g.user_id = ${userId} AND (
-      g.id = ANY(${groupIds}::int[])
-      OR g.id IN (SELECT group_id FROM english_essay_category_group WHERE user_id = ${userId} AND category = ANY(${categories}::text[]))
-    )
   `;
   const terms = new Set<string>();
   for (const r of rows) {

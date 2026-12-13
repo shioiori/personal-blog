@@ -5,6 +5,7 @@ import { Button } from "@/src/components/ui/Button";
 import type { EnglishGroup, EnglishWord } from "@/src/declaration/english";
 import { cn } from "@/src/utils/ui";
 import { WordChecklist } from "../listen/WordChecklist";
+import { pickableGroups, wordIdsOfGroups } from "@/src/utils/english-groups";
 
 export type ScopeMode = "groups" | "groupWords" | "words";
 export const SCOPE_MODES: ScopeMode[] = ["groups", "groupWords", "words"];
@@ -26,20 +27,18 @@ export function validScopeMode(mode: unknown): ScopeMode | null {
   return SCOPE_MODES.includes(mode as ScopeMode) ? (mode as ScopeMode) : null;
 }
 
-function inAnyGroup(w: EnglishWord, groupIds: Set<number>) {
-  return w.groupIds.some((g) => groupIds.has(g));
-}
-
-export function pickScope(words: EnglishWord[], s: WordScope): EnglishWord[] {
+// Group membership is read from the groups' (effective) wordIds, so a
+// composite group covers every word of its descendant groups.
+export function pickScope(words: EnglishWord[], s: WordScope, groups: EnglishGroup[]): EnglishWord[] {
   switch (s.scopeMode) {
     case "groups": {
-      const set = new Set(s.groupIds);
-      return words.filter((w) => inAnyGroup(w, set));
+      const set = wordIdsOfGroups(groups, s.groupIds);
+      return words.filter((w) => set.has(w.id));
     }
     case "groupWords": {
-      const groupSet = new Set(s.gwGroupIds);
+      const groupWordSet = wordIdsOfGroups(groups, s.gwGroupIds);
       const wordSet = new Set(s.gwExtraWordIds);
-      return words.filter((w) => wordSet.has(w.id) || inAnyGroup(w, groupSet));
+      return words.filter((w) => wordSet.has(w.id) || groupWordSet.has(w.id));
     }
     case "words": {
       const set = new Set(s.wordIds);
@@ -106,8 +105,7 @@ function ScopeEditor({
   }
 
   if (scope.scopeMode === "groupWords") {
-    const groupSet = new Set(scope.gwGroupIds);
-    const lockedIds = new Set(words.filter((w) => inAnyGroup(w, groupSet)).map((w) => w.id));
+    const lockedIds = wordIdsOfGroups(groups, scope.gwGroupIds);
     return (
       <div className="space-y-3">
         <GroupChips
@@ -141,10 +139,11 @@ function GroupChips({
   onToggle: (id: number, on: boolean) => void;
 }) {
   const t = useTranslations("English");
-  if (groups.length === 0) return <p className="text-xs text-muted-foreground">{t("Listen.noGroups")}</p>;
+  const shown = pickableGroups(groups, selected);
+  if (shown.length === 0) return <p className="text-xs text-muted-foreground">{t("Listen.noGroups")}</p>;
   return (
     <div className="flex flex-wrap gap-1.5 max-h-48 overflow-y-auto">
-      {groups.map((g) => {
+      {shown.map((g) => {
         const on = selected.includes(g.id);
         return (
           <button

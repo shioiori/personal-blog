@@ -44,7 +44,7 @@ export function QuizTab() {
   const [session, setSession] = useState<Session | null>(null);
 
   const types = useMemo(() => enabledTypes(settings.types), [settings.types]);
-  const scoped = useMemo(() => pickScope(words, settings), [words, settings]);
+  const scoped = useMemo(() => pickScope(words, settings, groups), [words, settings, groups]);
   const usableCount = useMemo(() => scoped.filter((w) => isQuizzable(w, types)).length, [scoped, types]);
 
   function start(scope = scoped, graded = true, count = settings.count) {

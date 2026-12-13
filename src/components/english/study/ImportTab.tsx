@@ -7,6 +7,7 @@ import { Upload, X, Check } from "lucide-react";
 import { Button } from "@/src/components/ui/Button";
 import { Input } from "@/src/components/ui/Input";
 import { cn } from "@/src/utils/ui";
+import { pickableGroups } from "@/src/utils/english-groups";
 import { useEnglishStudy } from "@/src/context/english";
 import type { ImportWordInput } from "@/src/declaration/english";
 
@@ -306,7 +307,7 @@ export function ImportTab() {
             className="rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring"
           >
             <option value="">{t("Import.noGroup")}</option>
-            {groups.map((g) => (
+            {pickableGroups(groups.filter((g) => !g.isComposite), [Number(groupChoice)]).map((g) => (
               <option key={g.id} value={String(g.id)}>{g.name}</option>
             ))}
             <option value="__new__">{t("Import.newGroup")}</option>

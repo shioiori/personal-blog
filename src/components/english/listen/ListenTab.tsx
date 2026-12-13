@@ -31,8 +31,8 @@ const PART_LABEL_KEY: Record<ReadPart, string> = {
   note: "partNote",
 };
 
-function scopeWords(words: EnglishWord[], s: ListenSettings): EnglishWord[] {
-  return sortWords(pickScope(words, s), s.order.sortField, s.order.sortDir);
+function scopeWords(words: EnglishWord[], s: ListenSettings, groups: EnglishGroup[]): EnglishWord[] {
+  return sortWords(pickScope(words, s, groups), s.order.sortField, s.order.sortDir);
 }
 
 export function ListenTab() {
@@ -43,8 +43,8 @@ export function ListenTab() {
   // Only scope and order affect the queue — other settings (speed, pauses…) must not rebuild it.
   const { scopeMode, groupIds, gwGroupIds, gwExtraWordIds, wordIds, order } = settings;
   const queueWords = useMemo(
-    () => scopeWords(words, { ...DEFAULT_LISTEN_SETTINGS, scopeMode, groupIds, gwGroupIds, gwExtraWordIds, wordIds, order }),
-    [words, scopeMode, groupIds, gwGroupIds, gwExtraWordIds, wordIds, order]
+    () => scopeWords(words, { ...DEFAULT_LISTEN_SETTINGS, scopeMode, groupIds, gwGroupIds, gwExtraWordIds, wordIds, order }, groups),
+    [words, groups, scopeMode, groupIds, gwGroupIds, gwExtraWordIds, wordIds, order]
   );
   useEffect(() => {
     if (loaded) setQueueWords(queueWords);

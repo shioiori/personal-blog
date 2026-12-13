@@ -94,6 +94,24 @@ export const ensureEnglishTables = once(async function ensureEnglishTables() {
         PRIMARY KEY (group_id, word_id)
       )
     `,
+    // A composite group holds no words of its own: its words are the union of
+    // every descendant group's words (see english_word_group_children).
+    sql`
+      ALTER TABLE english_word_groups ADD COLUMN IF NOT EXISTS is_composite BOOLEAN NOT NULL DEFAULT FALSE
+    `,
+    // Hidden groups are left out of every group list/picker in the UI (they
+    // still work as children of a composite group and keep their words).
+    sql`
+      ALTER TABLE english_word_groups ADD COLUMN IF NOT EXISTS hidden BOOLEAN NOT NULL DEFAULT FALSE
+    `,
+    sql`
+      CREATE TABLE IF NOT EXISTS english_word_group_children (
+        parent_id INT NOT NULL REFERENCES english_word_groups(id) ON DELETE CASCADE,
+        child_id  INT NOT NULL REFERENCES english_word_groups(id) ON DELETE CASCADE,
+        PRIMARY KEY (parent_id, child_id),
+        CHECK (parent_id <> child_id)
+      )
+    `,
     sql`
       CREATE TABLE IF NOT EXISTS english_flashcard (
         word_id     INT PRIMARY KEY REFERENCES english_words(id) ON DELETE CASCADE,
@@ -470,10 +488,12 @@ function toSummarySenses(senses: EnglishSense[]): EnglishSense[] {
 export async function listWords(userId: number, opts: { groupId?: number; search?: string; summary?: boolean } = {}): Promise<EnglishWord[]> {
   let wordRows;
   if (opts.groupId) {
+    // A composite group's words are those of all its descendant groups.
+    const groupIds = await expandGroupIds(userId, [opts.groupId]);
     wordRows = await sql`
       SELECT w.id, w.word, w.created_at, w.crawl_data, w.related_words, w.alt_spelling, w.source_url, w.origin_word_id FROM english_words w
-      JOIN english_word_group_members m ON m.word_id = w.id
-      WHERE m.group_id = ${opts.groupId} AND w.user_id = ${userId}
+      WHERE w.user_id = ${userId}
+        AND w.id IN (SELECT word_id FROM english_word_group_members WHERE group_id = ANY(${groupIds}::int[]))
       ORDER BY w.word ASC
     `;
   } else if (opts.search) {
@@ -539,14 +559,49 @@ export async function listWords(userId: number, opts: { groupId?: number; search
 
 // ── Groups ───────────────────────────────────────────────────────────────────
 
-export async function listGroups(userId: number): Promise<EnglishGroup[]> {
+// Every group id reachable from `ids` through english_word_group_children,
+// `ids` themselves included. UNION (not UNION ALL) makes the recursion stop
+// even if a cycle ever slipped into the table.
+export async function expandGroupIds(userId: number, ids: number[]): Promise<number[]> {
+  if (ids.length === 0) return [];
   const rows = await sql`
-    SELECT g.id, g.name, g.source_url,
-           COALESCE(array_agg(m.word_id) FILTER (WHERE m.word_id IS NOT NULL), '{}') AS word_ids
+    WITH RECURSIVE tree(id) AS (
+      SELECT id FROM english_word_groups WHERE user_id = ${userId} AND id = ANY(${ids}::int[])
+      UNION
+      SELECT c.child_id FROM tree t JOIN english_word_group_children c ON c.parent_id = t.id
+    )
+    SELECT id FROM tree
+  `;
+  return rows.map((r) => r.id as number);
+}
+
+export async function listGroups(userId: number): Promise<EnglishGroup[]> {
+  // word_ids is the group's effective word list: its own members plus every
+  // descendant's members (a composite group has no members of its own).
+  const rows = await sql`
+    WITH RECURSIVE tree(root_id, id) AS (
+      SELECT id, id FROM english_word_groups WHERE user_id = ${userId}
+      UNION
+      SELECT t.root_id, c.child_id FROM tree t JOIN english_word_group_children c ON c.parent_id = t.id
+    ),
+    words AS (
+      SELECT t.root_id, array_agg(DISTINCT m.word_id) AS word_ids
+      FROM tree t JOIN english_word_group_members m ON m.group_id = t.id
+      GROUP BY t.root_id
+    ),
+    children AS (
+      SELECT c.parent_id, array_agg(c.child_id) AS child_ids
+      FROM english_word_group_children c
+      JOIN english_word_groups p ON p.id = c.parent_id AND p.user_id = ${userId}
+      GROUP BY c.parent_id
+    )
+    SELECT g.id, g.name, g.source_url, g.is_composite, g.hidden,
+           COALESCE(w.word_ids, '{}') AS word_ids,
+           COALESCE(ch.child_ids, '{}') AS child_ids
     FROM english_word_groups g
-    LEFT JOIN english_word_group_members m ON g.id = m.group_id
+    LEFT JOIN words w ON w.root_id = g.id
+    LEFT JOIN children ch ON ch.parent_id = g.id
     WHERE g.user_id = ${userId}
-    GROUP BY g.id, g.name, g.source_url
     ORDER BY g.name
   `;
   return rows.map((r) => ({
@@ -554,16 +609,52 @@ export async function listGroups(userId: number): Promise<EnglishGroup[]> {
     name: r.name as string,
     wordIds: (r.word_ids as number[]) ?? [],
     sourceUrl: (r.source_url as string | null) ?? undefined,
+    isComposite: r.is_composite as boolean,
+    hidden: r.hidden as boolean,
+    childIds: (r.child_ids as number[]) ?? [],
   }));
 }
 
-export async function createGroup(userId: number, name: string): Promise<EnglishGroup> {
-  const rows = await sql`INSERT INTO english_word_groups (user_id, name) VALUES (${userId}, ${name}) RETURNING id, name`;
-  return { id: rows[0].id as number, name: rows[0].name as string, wordIds: [] };
+export async function createGroup(userId: number, name: string, isComposite = false): Promise<EnglishGroup> {
+  const rows = await sql`
+    INSERT INTO english_word_groups (user_id, name, is_composite) VALUES (${userId}, ${name}, ${isComposite})
+    RETURNING id, name
+  `;
+  return { id: rows[0].id as number, name: rows[0].name as string, wordIds: [], isComposite, hidden: false, childIds: [] };
 }
 
 export async function renameGroup(userId: number, id: number, name: string): Promise<void> {
   await sql`UPDATE english_word_groups SET name = ${name} WHERE id = ${id} AND user_id = ${userId}`;
+}
+
+export async function setGroupHidden(userId: number, id: number, hidden: boolean): Promise<void> {
+  await sql`UPDATE english_word_groups SET hidden = ${hidden} WHERE id = ${id} AND user_id = ${userId}`;
+}
+
+export class GroupChildrenError extends Error {}
+
+// Replaces a composite group's children. Rejects children that aren't the
+// user's, and any child that would create a cycle (the parent reachable from
+// the child).
+export async function setGroupChildren(userId: number, parentId: number, childIds: number[]): Promise<number[]> {
+  const parent = await sql`SELECT is_composite FROM english_word_groups WHERE id = ${parentId} AND user_id = ${userId}`;
+  if (!parent[0]) throw new GroupChildrenError("group not found");
+  if (!parent[0].is_composite) throw new GroupChildrenError("group is not a composite group");
+  const ids = [...new Set(childIds)].filter((id) => id !== parentId);
+  const owned = ids.length
+    ? (await sql`SELECT id FROM english_word_groups WHERE user_id = ${userId} AND id = ANY(${ids}::int[])`).map((r) => r.id as number)
+    : [];
+  if (owned.length && (await expandGroupIds(userId, owned)).includes(parentId)) {
+    throw new GroupChildrenError("cycle");
+  }
+  await sql.transaction([
+    sql`DELETE FROM english_word_group_children WHERE parent_id = ${parentId}`,
+    sql`
+      INSERT INTO english_word_group_children (parent_id, child_id)
+      SELECT ${parentId}, unnest(${owned}::int[])
+    `,
+  ]);
+  return owned;
 }
 
 export async function deleteGroup(userId: number, id: number): Promise<void> {
@@ -575,7 +666,7 @@ export async function addWordsToGroup(userId: number, groupId: number, wordIds: 
     INSERT INTO english_word_group_members (group_id, word_id)
     SELECT g.id, w.id FROM english_word_groups g
     JOIN english_words w ON w.user_id = g.user_id
-    WHERE g.id = ${groupId} AND g.user_id = ${userId} AND w.id = ANY(${wordIds})
+    WHERE g.id = ${groupId} AND g.user_id = ${userId} AND NOT g.is_composite AND w.id = ANY(${wordIds})
     ON CONFLICT DO NOTHING
   `;
 }
@@ -711,7 +802,7 @@ export async function bulkImportWords(
   onDuplicate: "skip" | "overwrite" = "skip"
 ): Promise<{ created: number; overwritten: number; skipped: string[] }> {
   if (groupId) {
-    const owned = await sql`SELECT 1 FROM english_word_groups WHERE id = ${groupId} AND user_id = ${userId}`;
+    const owned = await sql`SELECT 1 FROM english_word_groups WHERE id = ${groupId} AND user_id = ${userId} AND NOT is_composite`;
     if (!owned[0]) throw new Error("group not found");
   }
   const existingRows = await sql`SELECT id, LOWER(word) AS w FROM english_words WHERE user_id = ${userId}`;

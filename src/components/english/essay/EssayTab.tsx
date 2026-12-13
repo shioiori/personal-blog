@@ -10,6 +10,7 @@ import { EssayEditor } from "./EssayEditor";
 import { usePagedList } from "../shared/usePagedList";
 import { Pagination } from "../shared/Pagination";
 import { cn } from "@/src/utils/ui";
+import { pickableGroups } from "@/src/utils/english-groups";
 import { useEnglishStudy } from "@/src/context/english";
 import { ESSAY_CATEGORIES, essayCategoryLabel, normalizeEssayCategories, type EssayCategory } from "@/src/lib/essay-categories";
 
@@ -80,7 +81,8 @@ function CategoryGroupsDialog({
 }
 
 function GroupPicker({ value, onChange }: { value: number[]; onChange: (groupIds: number[]) => void }) {
-  const { groups } = useEnglishStudy();
+  const { groups: allGroups } = useEnglishStudy();
+  const groups = pickableGroups(allGroups, value);
   if (groups.length === 0) return <p className="text-sm text-muted-foreground">Chưa có word group nào.</p>;
   return (
     <div className="flex max-h-64 flex-wrap gap-1.5 overflow-y-auto">

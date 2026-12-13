@@ -36,6 +36,12 @@ export interface EnglishGroup {
   wordIds: number[];
   /** Set when this group was auto-created for a page's source URL (see EnglishWord.sourceUrl) — such a group can't be left manually: it always contains every word whose sourceUrl matches. */
   sourceUrl?: string;
+  /** A composite group has no words of its own: `wordIds` is the union of its descendant groups' words. */
+  isComposite?: boolean;
+  /** Hidden from group lists/pickers (still usable as a child of a composite group). Saved per account. */
+  hidden?: boolean;
+  /** Direct child groups of a composite group. */
+  childIds?: number[];
 }
 
 export interface FlashcardCard {

@@ -9,6 +9,7 @@ import { Button } from "@/src/components/ui/Button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/src/components/ui/Select";
 import { usePagedList } from "../shared/usePagedList";
 import { Pagination } from "../shared/Pagination";
+import { pickableGroups, wordIdsOfGroups } from "@/src/utils/english-groups";
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -89,8 +90,10 @@ export function FlashcardSettingsTab({
     setOverrides((o) => ({ ...o, ...Object.fromEntries(ids.map((id) => [id, active])) }));
 
   const q = search.trim().toLowerCase();
+  // Effective membership, so a composite group matches its descendants' words.
+  const groupWordIds = groupFilter === "all" || groupFilter === "none" ? null : wordIdsOfGroups(groups, [Number(groupFilter)]);
   const filteredWords = words.filter((w) =>
-    (groupFilter === "all" || (groupFilter === "none" ? w.groupIds.length === 0 : w.groupIds.includes(Number(groupFilter)))) &&
+    (groupFilter === "all" || (groupFilter === "none" ? w.groupIds.length === 0 : groupWordIds!.has(w.id))) &&
     (!q || w.word.toLowerCase().includes(q)));
   const { visible, page, pageCount, goTo, listRef } = usePagedList(filteredWords, `${q}|${groupFilter}`, 50);
   const allActive = filteredWords.length > 0 && filteredWords.every(isActive);
@@ -172,7 +175,7 @@ export function FlashcardSettingsTab({
             <SelectContent>
               <SelectItem value="all">{t("Words.allGroups")}</SelectItem>
               <SelectItem value="none">{t("Settings.ungrouped")}</SelectItem>
-              {groups.map((g) => (
+              {pickableGroups(groups, [Number(groupFilter)]).map((g) => (
                 <SelectItem key={g.id} value={String(g.id)}>{g.name}</SelectItem>
               ))}
             </SelectContent>
