@@ -31,6 +31,8 @@ const ALIASES: Record<Study4Skill, Record<string, string>> = {
     maplabelling: "Map/Plan/Diagram Labelling",
     diagramlabelling: "Map/Plan/Diagram Labelling",
     matching: "Matching",
+    matchingfeatures: "Matching",
+    matchinginformation: "Matching",
     multiplechoice: "Multiple Choice",
     noteformcompletion: "Note/Form Completion",
     notecompletion: "Note/Form Completion",

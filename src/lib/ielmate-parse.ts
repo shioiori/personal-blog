@@ -8,7 +8,11 @@ interface Question {
   text?: string;
   title?: string;
   question_type?: string;
-  locate_info?: { paragraph?: string; source_excerpt?: string } | null;
+  locate_info?: {
+    paragraph?: string;
+    source_excerpt?: string;
+    audio_time_range?: { start?: string; end?: string } | null;
+  } | null;
 }
 
 interface QuestionSet {
@@ -62,16 +66,20 @@ const plain = (html?: string | null) =>
       .replace(/&amp;/g, "&"),
   );
 
-const letters = (v?: string | string[] | null) =>
-  (Array.isArray(v) ? v : (v ?? "").split(",")).map((s) => s.split("|")[0].trim()).filter(Boolean);
+const head = (s: string) => squash(s.split("|")[0]);
 
-const answerText = (v?: string | string[] | null) => (Array.isArray(v) ? letters(v).join(", ") : squash(v ?? ""));
+const letters = (v?: string | string[] | null) =>
+  (Array.isArray(v) ? v : (v ?? "").split(",")).map(head).filter(Boolean);
+
+const answerText = (v?: string | string[] | null) =>
+  (Array.isArray(v) ? v : [v ?? ""]).map(head).filter(Boolean).join(" / ");
 
 const QTYPE: Record<string, string> = {
   MATCHING_INFO: "Matching Information",
   MATCHING_FEATURES: "Matching Features",
   MULTIPLE_CHOICE_MANY: "Multiple Choice",
   MULTIPLE_CHOICE: "Multiple Choice",
+  MULTIPLE_CHOICE_ONE: "Multiple Choice",
 };
 
 function qtypeOf(skill: Study4Skill, set: QuestionSet, q: Question) {
@@ -104,6 +112,7 @@ export function buildIelmateAttempt(r: IelmateReview): Study4ParsedAttempt {
       const missed = correct.filter((c) => !users.includes(c));
       qs.forEach((q, i) => {
         const item = shared ?? items.get(q.id);
+        const range = q.locate_info?.audio_time_range;
         const user = shared ? (users[i] ?? "") : squash(item?.userAnswer ?? "");
         const isCorrect = shared ? correct.includes(user) : !!item?.isCorrect;
         questions.push({
@@ -117,7 +126,7 @@ export function buildIelmateAttempt(r: IelmateReview): Study4ParsedAttempt {
           keywords: [],
           excerpt: squash(q.locate_info?.source_excerpt ?? ""),
           explanation: plain(item?.explanation),
-          location: squash(q.locate_info?.paragraph ?? ""),
+          location: squash(q.locate_info?.paragraph || (range ? `${range.start ?? ""}–${range.end ?? ""}` : "")),
         });
       });
     }
