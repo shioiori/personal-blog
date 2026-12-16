@@ -119,7 +119,14 @@
             "hiddenBadge": "Hidden",
             "emptyChildren": "No groups inside yet. Tap the edit button to pick some.",
             "editChildren": "Edit groups inside",
-            "saveFailed": "Could not save the group."
+            "saveFailed": "Could not save the group.",
+            "merge": "Merge with another group",
+            "mergeTitle": "Merge \"{name}\" with another group",
+            "mergeWith": "Merge with",
+            "mergeKeepName": "Keep name \"{name}\"",
+            "mergeNewName": "New name",
+            "mergeResultCount": "After merging: {count} words",
+            "mergeConfirm": "Merge"
         },
         "Review": {
             "settings": "Settings",

@@ -119,7 +119,14 @@
             "hiddenBadge": "Đã ẩn",
             "emptyChildren": "Chưa có nhóm nào bên trong. Nhấn nút sửa để chọn.",
             "editChildren": "Sửa các nhóm bên trong",
-            "saveFailed": "Không lưu được nhóm."
+            "saveFailed": "Không lưu được nhóm.",
+            "merge": "Gộp với nhóm khác",
+            "mergeTitle": "Gộp \"{name}\" với nhóm khác",
+            "mergeWith": "Gộp với",
+            "mergeKeepName": "Giữ tên \"{name}\"",
+            "mergeNewName": "Đặt tên mới",
+            "mergeResultCount": "Sau khi gộp: {count} từ",
+            "mergeConfirm": "Gộp"
         },
         "Review": {
             "settings": "Cài đặt",

@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { DueForecastChart } from "../review/DueForecastChart";
 import { usePagedList } from "../shared/usePagedList";
 import { Pagination } from "../shared/Pagination";
+import { pickableGroups } from "@/src/utils/english-groups";
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -183,7 +184,7 @@ export function WritingSettingsTab({
             <SelectContent>
               <SelectItem value="all">{t("Words.allGroups")}</SelectItem>
               <SelectItem value="none">{t("Settings.ungrouped")}</SelectItem>
-              {groups.map((g) => (
+              {pickableGroups(groups, [Number(groupFilter)]).map((g) => (
                 <SelectItem key={g.id} value={String(g.id)}>{g.name}</SelectItem>
               ))}
             </SelectContent>

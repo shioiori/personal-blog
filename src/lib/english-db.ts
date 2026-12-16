@@ -661,6 +661,30 @@ export async function deleteGroup(userId: number, id: number): Promise<void> {
   await sql`DELETE FROM english_word_groups WHERE id = ${id} AND user_id = ${userId}`;
 }
 
+export class GroupMergeError extends Error {}
+
+export async function mergeGroups(userId: number, targetId: number, sourceId: number, name?: string): Promise<void> {
+  if (targetId === sourceId) throw new GroupMergeError("same group");
+  const ids = [targetId, sourceId];
+  const rows = await sql`SELECT id, is_composite, source_url FROM english_word_groups WHERE user_id = ${userId} AND id = ANY(${ids}::int[])`;
+  const target = rows.find((r) => r.id === targetId);
+  const source = rows.find((r) => r.id === sourceId);
+  if (!target || !source) throw new GroupMergeError("group not found");
+  if (target.is_composite || source.is_composite) throw new GroupMergeError("composite");
+  if (name) {
+    const clash = await sql`SELECT 1 FROM english_word_groups WHERE user_id = ${userId} AND name = ${name} AND id <> ALL(${ids}::int[])`;
+    if (clash[0]) throw new GroupMergeError("name taken");
+  }
+  await sql.transaction([
+    sql`INSERT INTO english_word_group_members (group_id, word_id) SELECT ${targetId}, word_id FROM english_word_group_members WHERE group_id = ${sourceId} ON CONFLICT DO NOTHING`,
+    sql`INSERT INTO english_word_group_children (parent_id, child_id) SELECT parent_id, ${targetId} FROM english_word_group_children WHERE child_id = ${sourceId} ON CONFLICT DO NOTHING`,
+    sql`INSERT INTO english_essay_group (essay_id, group_id) SELECT essay_id, ${targetId} FROM english_essay_group WHERE group_id = ${sourceId} ON CONFLICT DO NOTHING`,
+    sql`INSERT INTO english_essay_category_group (user_id, category, group_id) SELECT user_id, category, ${targetId} FROM english_essay_category_group WHERE group_id = ${sourceId} ON CONFLICT DO NOTHING`,
+    sql`DELETE FROM english_word_groups WHERE id = ${sourceId} AND user_id = ${userId}`,
+    sql`UPDATE english_word_groups SET name = COALESCE(${name ?? null}, name), source_url = COALESCE(source_url, ${source.source_url ?? null}) WHERE id = ${targetId} AND user_id = ${userId}`,
+  ]);
+}
+
 export async function addWordsToGroup(userId: number, groupId: number, wordIds: number[]): Promise<void> {
   await sql`
     INSERT INTO english_word_group_members (group_id, word_id)

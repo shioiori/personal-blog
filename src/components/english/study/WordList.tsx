@@ -18,6 +18,7 @@ import { EditWordModal } from "./EditWordModal";
 import { WordFlashcardView } from "./WordFlashcardView";
 import { GroupTab } from "@/src/components/english/groups/GroupTab";
 import { usePagedList } from "@/src/components/english/shared/usePagedList";
+import { pickableGroups } from "@/src/utils/english-groups";
 import { Pagination } from "@/src/components/english/shared/Pagination";
 import { filterAndSortWords, type SortField, type SortDir } from "@/src/components/english/shared/wordFilter";
 import { useEnglishStudy } from "@/src/context/english";
@@ -86,7 +87,7 @@ export function WordList() {
           <SelectContent>
             <SelectItem value="all">{t("Words.allGroups")}</SelectItem>
             <SelectItem value="none">{t("Settings.ungrouped")}</SelectItem>
-            {groups.map((g) => (
+            {pickableGroups(groups, [Number(groupFilter)]).map((g) => (
               <SelectItem key={g.id} value={String(g.id)}>{g.name}</SelectItem>
             ))}
           </SelectContent>

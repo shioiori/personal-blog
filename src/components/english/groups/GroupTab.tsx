@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { Button } from "@/src/components/ui/Button";
 import { Input } from "@/src/components/ui/Input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/src/components/ui/Dialog";
-import { ChevronDown, ChevronRight, Eye, EyeOff, Layers, Plus, Pencil, Search, Trash2, X } from "lucide-react";
+import { ChevronDown, ChevronRight, Eye, EyeOff, Layers, Merge, Plus, Pencil, Search, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { useEnglishStudy } from "@/src/context/english";
 import { cn } from "@/src/utils/ui";
@@ -261,6 +261,124 @@ function CompositeGroupDialog({ open, group, allGroups, onClose, onSave }: Compo
   );
 }
 
+interface MergeGroupDialogProps {
+  group: EnglishGroup | null;
+  allGroups: EnglishGroup[];
+  onClose: () => void;
+  onMerge: (targetId: number, sourceId: number, name?: string) => Promise<void>;
+}
+
+type MergeNameMode = "first" | "second" | "new";
+
+function MergeGroupDialog({ group, allGroups, onClose, onMerge }: MergeGroupDialogProps) {
+  const t = useTranslations("English");
+  const [otherId, setOtherId] = useState<number | null>(null);
+  const [search, setSearch] = useState("");
+  const [mode, setMode] = useState<MergeNameMode>("first");
+  const [newName, setNewName] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!group) return;
+    setOtherId(null);
+    setSearch("");
+    setMode("first");
+    setNewName("");
+  }, [group]);
+
+  const candidates = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return allGroups.filter(
+      (g) => !g.isComposite && g.id !== group?.id && (!q || g.name.toLowerCase().includes(q) || g.id === otherId)
+    );
+  }, [allGroups, group, search, otherId]);
+
+  const other = allGroups.find((g) => g.id === otherId) ?? null;
+  const mergedCount = group && other ? new Set([...group.wordIds, ...other.wordIds]).size : 0;
+  const canSave = !!group && !!other && (mode !== "new" || !!newName.trim()) && !saving;
+
+  async function handleSave() {
+    if (!canSave || !group || !other) return;
+    const [target, source] = mode === "second" ? [other, group] : [group, other];
+    setSaving(true);
+    try {
+      await onMerge(target.id, source.id, mode === "new" ? newName.trim() : undefined);
+      onClose();
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const nameOptions: { value: MergeNameMode; label: string }[] = [
+    { value: "first", label: t("Groups.mergeKeepName", { name: group?.name ?? "" }) },
+    { value: "second", label: t("Groups.mergeKeepName", { name: other?.name ?? "" }) },
+    { value: "new", label: t("Groups.mergeNewName") },
+  ];
+
+  return (
+    <Dialog open={group !== null} onOpenChange={(v) => !v && onClose()}>
+      <DialogContent className="max-w-[calc(100%-2rem)] sm:max-w-lg flex flex-col max-h-[85dvh]">
+        <DialogHeader>
+          <DialogTitle>{t("Groups.mergeTitle", { name: group?.name ?? "" })}</DialogTitle>
+        </DialogHeader>
+        <div className="flex-1 min-h-0 overflow-y-auto space-y-3 py-2 pr-1">
+          <div className="space-y-1.5">
+            <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">{t("Groups.mergeWith")}</label>
+            <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t("Groups.searchGroups")} />
+            <div className="space-y-1 max-h-60 overflow-y-auto">
+              {candidates.length === 0 ? (
+                <p className="text-sm text-muted-foreground py-4 text-center">{t("Groups.noGroupMatch")}</p>
+              ) : (
+                candidates.map((g) => (
+                  <label
+                    key={g.id}
+                    className={cn(
+                      "flex items-center gap-2 px-2 py-1.5 rounded-md cursor-pointer text-sm",
+                      otherId === g.id ? "bg-primary/10" : "hover:bg-accent"
+                    )}
+                  >
+                    <input type="radio" name="merge-other" checked={otherId === g.id} onChange={() => setOtherId(g.id)} className="shrink-0" />
+                    <span className="truncate min-w-0">{g.name}</span>
+                    <span className="text-xs text-muted-foreground shrink-0">({g.wordIds.length})</span>
+                    {g.hidden && (
+                      <span className="ml-auto text-[10px] uppercase tracking-wide text-muted-foreground shrink-0">{t("Groups.hiddenBadge")}</span>
+                    )}
+                  </label>
+                ))
+              )}
+            </div>
+          </div>
+          {other && (
+            <div className="space-y-1.5">
+              <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">{t("Groups.name")}</label>
+              {nameOptions.map((o) => (
+                <label key={o.value} className="flex items-center gap-2 px-2 py-1 text-sm cursor-pointer">
+                  <input type="radio" name="merge-name" checked={mode === o.value} onChange={() => setMode(o.value)} className="shrink-0" />
+                  <span className="truncate min-w-0">{o.label}</span>
+                </label>
+              ))}
+              {mode === "new" && (
+                <Input
+                  value={newName}
+                  onChange={(e) => setNewName(e.target.value)}
+                  onKeyDown={(e) => e.key === "Enter" && handleSave()}
+                  placeholder={t("Groups.namePlaceholder")}
+                  autoFocus
+                />
+              )}
+              <p className="text-xs text-muted-foreground pt-1">{t("Groups.mergeResultCount", { count: mergedCount })}</p>
+            </div>
+          )}
+        </div>
+        <DialogFooter>
+          <Button variant="ghost" onClick={onClose}>{t("Common.cancel")}</Button>
+          <Button onClick={handleSave} disabled={!canSave}>{t("Groups.mergeConfirm")}</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 export function GroupTab() {
   const t = useTranslations("English");
   const { words, groups, loaded, refetchGroups, refetchWords } = useEnglishStudy();
@@ -271,6 +389,7 @@ export function GroupTab() {
   const [activeGroup, setActiveGroup] = useState<EnglishGroup | null>(null);
   const [compositeOpen, setCompositeOpen] = useState(false);
   const [editingComposite, setEditingComposite] = useState<EnglishGroup | null>(null);
+  const [mergingGroup, setMergingGroup] = useState<EnglishGroup | null>(null);
   const [search, setSearch] = useState("");
   const [showHidden, setShowHidden] = useState(false);
 
@@ -331,6 +450,16 @@ export function GroupTab() {
   async function handleDeleteGroup(id: number) {
     await fetch(`/api/english/groups/${id}`, { method: "DELETE" });
     await refetchGroups();
+  }
+
+  async function handleMergeGroups(targetId: number, sourceId: number, name?: string) {
+    const res = await fetch(`/api/english/groups/${targetId}/merge`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ sourceId, name }),
+    });
+    if (!res.ok) toast.error(t("Groups.saveFailed"));
+    await Promise.all([refetchGroups(), refetchWords()]);
   }
 
   async function handleAddWords(wordIds: number[]) {
@@ -441,9 +570,19 @@ export function GroupTab() {
                       {group.hidden ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
                     </button>
                     {!group.isComposite && (
-                      <button className={iconBtn} title={t("Groups.rename")} onClick={() => setEditingGroup(group)}>
-                        <Pencil className="w-3.5 h-3.5" />
-                      </button>
+                      <>
+                        <button className={iconBtn} title={t("Groups.rename")} onClick={() => setEditingGroup(group)}>
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          className={iconBtn}
+                          title={t("Groups.merge")}
+                          aria-label={t("Groups.merge")}
+                          onClick={() => setMergingGroup(group)}
+                        >
+                          <Merge className="w-3.5 h-3.5" />
+                        </button>
+                      </>
                     )}
                     <button
                       className="p-1.5 rounded hover:bg-destructive/10 text-muted-foreground hover:text-destructive transition-colors"
@@ -517,6 +656,12 @@ export function GroupTab() {
         allGroups={groups}
         onClose={() => setCompositeOpen(false)}
         onSave={handleSaveComposite}
+      />
+      <MergeGroupDialog
+        group={mergingGroup}
+        allGroups={groups}
+        onClose={() => setMergingGroup(null)}
+        onMerge={handleMergeGroups}
       />
     </div>
   );
