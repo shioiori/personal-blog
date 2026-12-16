@@ -4,7 +4,7 @@ import { buildAttempt, parseAttemptMeta, parseResultUrl, type Study4AttemptMeta 
 import { bridgeJson, bridgePreflight, getBridgeUserId } from "@/src/lib/study4-bridge";
 import { logError } from "@/src/lib/logger";
 
-export const OPTIONS = bridgePreflight;
+export const OPTIONS = () => bridgePreflight();
 
 interface ImportBody {
   url?: unknown;

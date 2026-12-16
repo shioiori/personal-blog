@@ -1,0 +1,143 @@
+import type { Study4ParsedAttempt, Study4ParsedQuestion, Study4Skill } from "@/src/declaration/study4";
+import { canonicalQtype } from "./qtype-canonical";
+import { formatDuration, squash, vnDate } from "./dol-parse";
+
+interface Question {
+  id: number;
+  order: number;
+  text?: string;
+  title?: string;
+  question_type?: string;
+  locate_info?: { paragraph?: string; source_excerpt?: string } | null;
+}
+
+interface QuestionSet {
+  question_type?: string;
+  description?: string;
+  options?: unknown;
+  questions?: Question[];
+}
+
+interface Part {
+  sort?: number;
+  question_sets?: QuestionSet[];
+}
+
+interface Item {
+  questionId: number;
+  userAnswer?: string | null;
+  correctAnswer?: string | string[] | null;
+  isCorrect?: boolean;
+  explanation?: string | null;
+}
+
+interface Section {
+  band?: number | null;
+  rawCorrect?: number;
+  totalQuestions?: number;
+  content?: { title?: string; parts?: Part[] };
+  items?: Item[];
+}
+
+export interface IelmateReview {
+  attemptId: string;
+  mockTestId?: number;
+  skillType?: string;
+  overallBand?: number | null;
+  totalTimeTaken?: number;
+  createdAt?: string;
+  reading?: Section | null;
+  listening?: Section | null;
+}
+
+export const ielmateReviewUrl = (attemptId: string) => `https://www.ielmate.com/vi/review/mock-test/${attemptId}`;
+
+const plain = (html?: string | null) =>
+  squash(
+    (html ?? "")
+      .replace(/<[^>]+>/g, " ")
+      .replace(/&nbsp;/g, " ")
+      .replace(/&#39;/g, "'")
+      .replace(/&quot;/g, '"')
+      .replace(/&amp;/g, "&"),
+  );
+
+const letters = (v?: string | string[] | null) =>
+  (Array.isArray(v) ? v : (v ?? "").split(",")).map((s) => s.split("|")[0].trim()).filter(Boolean);
+
+const answerText = (v?: string | string[] | null) => (Array.isArray(v) ? letters(v).join(", ") : squash(v ?? ""));
+
+const QTYPE: Record<string, string> = {
+  MATCHING_INFO: "Matching Information",
+  MATCHING_FEATURES: "Matching Features",
+  MULTIPLE_CHOICE_MANY: "Multiple Choice",
+  MULTIPLE_CHOICE: "Multiple Choice",
+};
+
+function qtypeOf(skill: Study4Skill, set: QuestionSet, q: Question) {
+  const type = q.question_type ?? set.question_type ?? "";
+  const fill = plain(set.description).match(/complete the (flow-?chart|notes?|summary|table|sentences?|form)/i)?.[1];
+  const name =
+    type === "TRUE_FALSE"
+      ? JSON.stringify(set.options ?? "").includes("YES")
+        ? "Yes No Not Given"
+        : "True False Not Given"
+      : fill
+        ? `${fill.replace(/s$/i, "")} completion`
+        : (QTYPE[type] ?? type.replace(/_/g, " "));
+  return canonicalQtype(skill, name);
+}
+
+export function buildIelmateAttempt(r: IelmateReview): Study4ParsedAttempt {
+  const skill: Study4Skill = r.skillType === "listening" ? "listening" : "reading";
+  const section = r[skill] ?? {};
+  const items = new Map((section.items ?? []).map((i) => [i.questionId, i]));
+  const questions: Study4ParsedQuestion[] = [];
+
+  for (const part of section.content?.parts ?? []) {
+    for (const set of part.question_sets ?? []) {
+      const qs = set.questions ?? [];
+      const owned = qs.filter((q) => items.has(q.id));
+      const shared = qs.length > 1 && owned.length === 1 ? items.get(owned[0].id) : undefined;
+      const users = letters(shared?.userAnswer);
+      const correct = letters(shared?.correctAnswer);
+      const missed = correct.filter((c) => !users.includes(c));
+      qs.forEach((q, i) => {
+        const item = shared ?? items.get(q.id);
+        const user = shared ? (users[i] ?? "") : squash(item?.userAnswer ?? "");
+        const isCorrect = shared ? correct.includes(user) : !!item?.isCorrect;
+        questions.push({
+          number: q.order,
+          part: part.sort ?? 1,
+          qtype: qtypeOf(skill, set, q),
+          question: plain(q.text || q.title),
+          userAnswer: user,
+          correctAnswer: shared ? (isCorrect ? user : (missed.shift() ?? "")) : answerText(item?.correctAnswer),
+          isCorrect,
+          keywords: [],
+          excerpt: squash(q.locate_info?.source_excerpt ?? ""),
+          explanation: plain(item?.explanation),
+          location: squash(q.locate_info?.paragraph ?? ""),
+        });
+      });
+    }
+  }
+
+  return {
+    source: "ielmate",
+    externalId: r.attemptId,
+    testKey: `ielmate-${r.mockTestId ?? r.attemptId}`,
+    resultId: null,
+    testId: r.mockTestId ?? null,
+    title: squash(section.content?.title ?? r.attemptId),
+    url: ielmateReviewUrl(r.attemptId),
+    skill,
+    score: section.rawCorrect ?? questions.filter((q) => q.isCorrect).length,
+    total: section.totalQuestions ?? questions.length,
+    band: section.band ?? r.overallBand ?? null,
+    duration: formatDuration(r.totalTimeTaken),
+    takenAt: vnDate(r.createdAt),
+    kind: null,
+    questions,
+  };
+}

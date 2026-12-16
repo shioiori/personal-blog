@@ -2,7 +2,7 @@ export type Study4Skill = "reading" | "listening";
 
 export const isStudy4Skill = (v: unknown): v is Study4Skill => v === "reading" || v === "listening";
 
-export const STUDY4_SOURCES = ["study4", "dol"] as const;
+export const STUDY4_SOURCES = ["study4", "dol", "ielmate"] as const;
 
 export type Study4Source = (typeof STUDY4_SOURCES)[number];
 

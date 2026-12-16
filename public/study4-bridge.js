@@ -6,7 +6,9 @@
 
   const TEXT = {
     vi: {
-      wrongSite: "Hãy bấm bookmarklet khi đang mở study4.com.",
+      wrongSite: "Hãy bấm bookmarklet khi đang mở study4.com hoặc trang kết quả ielmate.",
+      ielmateOpen: "Hãy mở trang xem lại kết quả bài thi ielmate rồi bấm lại.",
+      ielmateLogin: "Bạn chưa đăng nhập ielmate.",
       running: "Bookmarklet đang chạy, hãy đợi lượt trước xong.",
       loading: "Đang tải danh sách bài làm… (trang {page}/{last})",
       importing: "Đang nhập {done}/{total}…",
@@ -20,7 +22,9 @@
       close: "Đóng",
     },
     en: {
-      wrongSite: "Click the bookmarklet while on study4.com.",
+      wrongSite: "Click the bookmarklet while on study4.com or an ielmate result page.",
+      ielmateOpen: "Open an ielmate mock test review page, then click again.",
+      ielmateLogin: "You're not signed in to ielmate.",
       running: "The bookmarklet is already running, wait for it to finish.",
       loading: "Loading your attempts… (page {page}/{last})",
       importing: "Importing {done}/{total}…",
@@ -37,7 +41,8 @@
 
   const format = (key, vars = {}) => TEXT[key].replace(/\{(\w+)\}/g, (_, k) => String(vars[k] ?? ""));
 
-  if (location.hostname !== "study4.com") return alert(TEXT.wrongSite);
+  const ielmate = location.hostname === "www.ielmate.com";
+  if (!ielmate && location.hostname !== "study4.com") return alert(TEXT.wrongSite);
   if (window.__study4BridgeRunning) return alert(TEXT.running);
   window.__study4BridgeRunning = true;
 
@@ -94,10 +99,29 @@
     return post("import", { url: summaryUrl, summary, details, test, meta });
   }
 
-  async function importCurrent(match) {
-    const { ok, data } = await importResult(`${location.origin}/tests/${match[1]}/${match[2]}/`, match[3]);
+  function report({ ok, data }) {
     if (ok) return finish(format("oneDone", data));
     finish(TEXT[data.error] ? TEXT[data.error] : format("failed", { error: data.error }));
+  }
+
+  async function importCurrent(match) {
+    report(await importResult(`${location.origin}/tests/${match[1]}/${match[2]}/`, match[3]));
+  }
+
+  async function importIelmate() {
+    const id = location.pathname.match(/\/review\/mock-test\/([0-9a-f-]{36})/);
+    if (!id) return finish(TEXT.ielmateOpen);
+    const auth = await fetch("/_backend/api/auth/refresh-token", {
+      method: "POST",
+      credentials: "include",
+      headers: { "content-type": "application/json" },
+    }).then((r) => r.json()).catch(() => ({}));
+    const jwt = auth.data && auth.data.token;
+    if (!jwt) throw new BridgeError("ielmateLogin");
+    const res = await fetch(`/_backend/api/mock-test/history/${id[1]}/review`, { headers: { authorization: `Bearer ${jwt}` } });
+    if (!res.ok) throw new Error(`ielmate ${res.status}`);
+    const review = await res.json();
+    report(await post("ielmate", { review: review.data ?? review }));
   }
 
   async function syncAll() {
@@ -137,7 +161,7 @@
   }
 
   const match = location.pathname.match(/^\/tests\/(\d+)\/([^/]+)\/results\/(\d+)\//);
-  (match ? importCurrent(match) : syncAll()).catch((e) => {
+  (ielmate ? importIelmate() : match ? importCurrent(match) : syncAll()).catch((e) => {
     finish(e instanceof BridgeError ? TEXT[e.message] : format("failed", { error: e.message }));
   });
 })();

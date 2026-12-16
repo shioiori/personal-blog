@@ -379,24 +379,26 @@
             },
             "bridge": {
                 "button": "Bookmarklet",
-                "title": "Bookmarklet study4",
-                "description": "study4 chặn server của app, nên kết quả được tải ngay trong trình duyệt của bạn (đã đăng nhập study4) rồi gửi về app.",
+                "title": "Bookmarklet study4 / ielmate",
+                "description": "study4 và ielmate chặn server của app, nên kết quả được tải ngay trong trình duyệt của bạn (đã đăng nhập) rồi gửi về app.",
                 "steps": [
                     "Bấm \"Tạo bookmarklet\" rồi kéo link hiện ra lên thanh bookmark.",
                     "Mở một trang kết quả trên study4 (…/results/…) và bấm bookmarklet để nhập bài đó.",
                     "Hoặc bấm bookmarklet ở trang bất kỳ khác của study4 để nhập tất cả bài chưa có.",
+                    "Với ielmate: mở trang xem lại kết quả (…/review/mock-test/…) và bấm bookmarklet để nhập bài đó.",
                     "Quay lại tab này, dữ liệu sẽ tự cập nhật."
                 ],
                 "create": "Tạo bookmarklet",
                 "recreate": "Tạo lại bookmarklet",
                 "recreateHint": "Tạo lại sẽ làm bookmarklet cũ hết hiệu lực.",
-                "link": "study4 → Blog",
+                "link": "study4 / ielmate → Blog",
                 "drag": "Kéo link này lên thanh bookmark. Link chứa mã riêng của bạn, đừng chia sẻ.",
-                "missing": "Chưa có bookmarklet study4. Bấm \"Bookmarklet\" để tạo."
+                "missing": "Chưa có bookmarklet study4 / ielmate. Bấm \"Bookmarklet\" để tạo."
             },
             "sources": {
                 "study4": "study4",
-                "dol": "DOL"
+                "dol": "DOL",
+                "ielmate": "ielmate"
             },
             "manual": {
                 "add": "Thêm đề",

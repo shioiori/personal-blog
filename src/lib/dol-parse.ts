@@ -72,7 +72,7 @@ export function parseDolResultUrl(input: string): string | null {
 
 export const dolResultUrl = (id: string) => `${RESULT_URL}${id}`;
 
-const squash = (s: string) => s.replace(/\s+/g, " ").trim();
+export const squash = (s: string) => s.replace(/\s+/g, " ").trim();
 const letter = (key: number) => String.fromCharCode(65 + key);
 const isKey = (k: unknown): k is number => typeof k === "number" && k >= 0;
 
@@ -139,10 +139,10 @@ function formatOption(q: Question, key: unknown): string {
   return letter(key);
 }
 
-const vnDate = (iso?: string) =>
+export const vnDate = (iso?: string) =>
   iso ? new Date(iso.replace(/([+-]\d{2})(\d{2})$/, "$1:$2")).toLocaleDateString("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }) : null;
 
-function formatDuration(seconds?: number): string | null {
+export function formatDuration(seconds?: number): string | null {
   if (seconds == null) return null;
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${Math.floor(seconds / 3600)}:${pad(Math.floor((seconds % 3600) / 60))}:${pad(seconds % 60)}`;

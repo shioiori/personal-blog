@@ -4,7 +4,7 @@ import { parseAccountTestsPage } from "@/src/lib/study4-parse";
 import { bridgeJson, bridgePreflight, getBridgeUserId } from "@/src/lib/study4-bridge";
 import { logError } from "@/src/lib/logger";
 
-export const OPTIONS = bridgePreflight;
+export const OPTIONS = () => bridgePreflight();
 
 export async function POST(req: NextRequest) {
   try {

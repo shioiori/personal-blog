@@ -379,24 +379,26 @@
             },
             "bridge": {
                 "button": "Bookmarklet",
-                "title": "study4 bookmarklet",
-                "description": "study4 blocks the app's server, so results are loaded in your own browser (signed in to study4) and sent to the app.",
+                "title": "study4 / ielmate bookmarklet",
+                "description": "study4 and ielmate block the app's server, so results are loaded in your own browser (where you are signed in) and sent to the app.",
                 "steps": [
                     "Click \"Create bookmarklet\" and drag the link that appears to your bookmarks bar.",
                     "Open a result page on study4 (…/results/…) and click the bookmarklet to import it.",
                     "Or click the bookmarklet on any other study4 page to import every result you don't have yet.",
+                    "For ielmate: open a result review page (…/review/mock-test/…) and click the bookmarklet to import it.",
                     "Come back to this tab and the data refreshes on its own."
                 ],
                 "create": "Create bookmarklet",
                 "recreate": "Recreate bookmarklet",
                 "recreateHint": "Recreating makes the old bookmarklet stop working.",
-                "link": "study4 → Blog",
+                "link": "study4 / ielmate → Blog",
                 "drag": "Drag this link to your bookmarks bar. It contains your personal key, so don't share it.",
-                "missing": "No study4 bookmarklet yet. Click \"Bookmarklet\" to create one."
+                "missing": "No study4 / ielmate bookmarklet yet. Click \"Bookmarklet\" to create one."
             },
             "sources": {
                 "study4": "study4",
-                "dol": "DOL"
+                "dol": "DOL",
+                "ielmate": "ielmate"
             },
             "manual": {
                 "add": "Add test",

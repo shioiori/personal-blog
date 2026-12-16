@@ -4,8 +4,10 @@ import { sql } from "./db";
 import { upsertEnglishSetting } from "./english-db";
 import { STUDY4_BRIDGE_KEY } from "./english-study4-db";
 
+const STUDY4_ORIGIN = "https://study4.com";
+export const IELMATE_ORIGIN = "https://www.ielmate.com";
+
 const CORS_HEADERS = {
-  "access-control-allow-origin": "https://study4.com",
   "access-control-allow-methods": "POST, OPTIONS",
   "access-control-allow-headers": "authorization, content-type",
   "access-control-max-age": "86400",
@@ -27,6 +29,9 @@ export async function getBridgeUserId(req: NextRequest): Promise<number | null> 
   return (rows[0]?.user_id as number | undefined) ?? null;
 }
 
-export const bridgePreflight = () => new NextResponse(null, { status: 204, headers: CORS_HEADERS });
+const cors = (origin: string) => ({ ...CORS_HEADERS, "access-control-allow-origin": origin });
 
-export const bridgeJson = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: CORS_HEADERS });
+export const bridgePreflight = (origin = STUDY4_ORIGIN) => new NextResponse(null, { status: 204, headers: cors(origin) });
+
+export const bridgeJson = (body: unknown, status = 200, origin = STUDY4_ORIGIN) =>
+  NextResponse.json(body, { status, headers: cors(origin) });
