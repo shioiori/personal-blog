@@ -38,24 +38,47 @@ interface GlossRequestItem {
 // to check against), unlike the rest of this file's pipeline which never
 // trusts the model for IPA — this is an explicit, known trade-off: fine for
 // common words, unverifiable for rare ones.
+type ExpandMode = "main" | "related";
+
 interface RelatedExpandRequest {
   word: string;
   partOfSpeech?: string | null;
+  mode?: ExpandMode;
 }
 
-function buildRelatedExpandPrompt(word: string, partOfSpeech: string): string {
+function buildRelatedExpandPrompt(word: string, partOfSpeech: string, mode: ExpandMode | undefined, withLemma: boolean): string {
   const isPhraseInput = word.trim().includes(" ");
-  const relatedStep = isPhraseInput
+  const relatedStep = mode === "main"
+    ? `KHÔNG đề xuất bất kỳ từ liên đới nào. Mục "related" trả về mảng rỗng.`
+    : isPhraseInput
     ? `KHÔNG đề xuất bất kỳ từ liên đới nào — "${word}" đang xét ĐÃ LÀ một cụm từ/phrasal verb/idiom nhiều từ, nên bỏ qua hẳn bước này. Mục "related" trả về mảng rỗng.`
     : `Đề xuất các từ CÙNG GỐC (word family) liên quan trực tiếp, mỗi loại tối đa 1 từ: "v" (động từ), "n" (danh từ), "adj" (tính từ), "phrase" (cụm động từ/cụm cố định thông dụng chứa từ gốc, viết ở dạng nguyên mẫu, không chia thì). Bỏ qua loại nào không có hoặc không đủ thông dụng. KHÔNG đề xuất lại chính từ đang xét. Các từ liên đới đề xuất PHẢI KHÁC NHAU — không được đề xuất cùng một từ cho hai loại từ khác nhau. Cách viết khác (Anh-Anh/Anh-Mỹ, vd "odour"/"odor", "pedestrianise"/"pedestrianize") của CÙNG một từ KHÔNG phải từ liên đới — KHÔNG đưa vào "related", chỉ ghi vào trường "altSpelling" của entry đó.`;
+  const lemmaStep = withLemma
+    ? `0. ${LEMMA_CHECK}
+   Nếu hợp lệ: ${LEMMA_NORMALIZE} Ghi "valid": true và "lemma": "<dạng gốc>" vào JSON trả về. Từ bước 1 trở đi, "từ chính" là dạng gốc này.
+
+`
+    : "";
+  const writeTarget = mode === "main"
+    ? "Với DUY NHẤT từ chính"
+    : mode === "related"
+    ? `Với MỖI từ liên đới vừa đề xuất (KHÔNG viết cho từ chính "${word}")`
+    : "Với từ chính VÀ mỗi từ liên đới vừa đề xuất";
+  const entriesRule = mode === "main"
+    ? `"entries" chỉ gồm DUY NHẤT một entry cho từ chính.`
+    : mode === "related"
+    ? `"entries" chỉ gồm các từ liên đới ở mục "related", KHÔNG gồm từ chính "${word}".`
+    : `"entries" phải bao gồm CẢ từ chính "${word}" và mọi từ liên đới ở mục "related".`;
+  const schemaHead = withLemma ? `"valid":true,"lemma":"...",` : "";
+  const invalidSchema = withLemma ? `\nNếu không hợp lệ ở bước 0: {"valid":false,"reason":"..."}` : "";
 
   return `Từ tiếng Anh: "${word}" (loại từ: ${partOfSpeech || "?"}).
 
 Nhiệm vụ — làm TOÀN BỘ các bước sau trong MỘT lần trả lời, không cần dữ liệu từ điển ngoài:
 
-1. ${relatedStep}
+${lemmaStep}1. ${relatedStep}
 
-2. Với từ chính VÀ mỗi từ liên đới vừa đề xuất, tự viết đầy đủ thông tin từ điển:
+2. ${writeTarget}, tự viết đầy đủ thông tin từ điển:
    - "altSpelling": cách viết khác của CHÍNH từ đó nếu có (Anh-Anh/Anh-Mỹ, vd "odour" -> "odor", "pedestrianize" -> "pedestrianise"), để trống nếu không có.
    - "phonetic": phiên âm IPA kiểu Anh-Mỹ theo Cambridge (US): không dấu chấm ngăn âm tiết, dùng r, l, e, ɡ, ɚ, ɝː, oʊ, ɑː, t̬; KHÔNG kèm dấu gạch chéo "/" ở đầu/cuối (bỏ trống nếu là cụm từ không có phiên âm riêng).
    - "senses": danh sách các "ý cảnh" (nghĩa gốc) của từ đó. LƯU Ý: một từ có thể có NHIỀU loại từ khác nhau (vd "concrete" vừa là danh từ, vừa là động từ, vừa là tính từ) — mỗi loại từ khác nhau PHẢI là (các) sense riêng, KHÔNG được gộp hai loại từ khác nhau vào cùng một sense. Trong CÙNG một loại từ, hai định nghĩa thuộc CÙNG một ý cảnh khi một là ứng dụng trực tiếp của ý cảnh kia vào ngữ cảnh khác (vd thân cây/thân người/phần chính của vật đều là ứng dụng của ý cảnh "phần thân") — GỘP chúng vào MỘT sense. Chỉ tách sense mới khi nét nghĩa đã dịch chuyển sang phạm trù khái niệm khác hẳn (vd "phần thân" -> "vật chứa đồ"). Mỗi sense gồm:
@@ -69,10 +92,10 @@ Nhiệm vụ — làm TOÀN BỘ các bước sau trong MỘT lần trả lời,
 Chỉ đề xuất và viết nghĩa cho từ THỰC SỰ tồn tại và thông dụng — không bịa từ không có thật.
 
 Trả về CHỈ JSON theo schema:
-{"related":[{"word":"...","pos":"v|n|adj|phrase"}],
- "entries":[{"word":"...","altSpelling":"...","phonetic":"...","senses":[{"pos":"noun|verb|adjective|...","meaningVi":"...","definitionEn":"...","example":"..."}],"synonyms":"...","antonyms":"..."}]}
+{${schemaHead}"related":[{"word":"...","pos":"v|n|adj|phrase"}],
+ "entries":[{"word":"...","altSpelling":"...","phonetic":"...","senses":[{"pos":"noun|verb|adjective|...","meaningVi":"...","definitionEn":"...","example":"..."}],"synonyms":"...","antonyms":"..."}]}${invalidSchema}
 
-"entries" phải bao gồm CẢ từ chính "${word}" và mọi từ liên đới ở mục "related". Không giải thích gì thêm ngoài JSON.`;
+${entriesRule} Không giải thích gì thêm ngoài JSON.`;
 }
 
 interface ExistingSenseInput {
@@ -181,6 +204,7 @@ export async function POST(req: NextRequest) {
     backfillItems?: BackfillRequestItem[];
     expandRelated?: RelatedExpandRequest;
     aiLemmatize?: boolean;
+    withLemma?: boolean;
   };
   try {
     body = await req.json();
@@ -196,7 +220,10 @@ export async function POST(req: NextRequest) {
   }
 
   if (body.aiLemmatize) return handleAiLemmatize(word, premium);
-  if (body.expandRelated) return handleExpandRelated(word, body.expandRelated.partOfSpeech ?? "", premium);
+  if (body.expandRelated) {
+    const { mode } = body.expandRelated;
+    return handleExpandRelated(word, body.expandRelated.partOfSpeech ?? "", mode === "main" || mode === "related" ? mode : undefined, !!body.withLemma, premium);
+  }
 
   const backfillItems = (body.backfillItems ?? []).filter(
     (it) => it?.cambridgeMeaning?.trim() && Number.isInteger(it.index) && (it.needsMeaningVi || it.needsExample)
@@ -352,7 +379,7 @@ const EXPAND_MAX_TOKENS = 8192 * 2;
 const EXPAND_SYSTEM_PROMPT =
   "Bạn là biên tập viên từ điển Anh-Việt chuyên sâu, giỏi nhận diện word family, ý cảnh (nghĩa gốc chung đằng sau các cách dùng khác nhau), và viết nghĩa tiếng Việt ngắn gọn tự nhiên, phiên âm chuẩn. Luôn trả lời bằng JSON hợp lệ, không bịa từ không tồn tại.";
 
-async function handleExpandRelated(word: string, partOfSpeech: string, premium: boolean) {
+async function handleExpandRelated(word: string, partOfSpeech: string, mode: ExpandMode | undefined, withLemma: boolean, premium: boolean) {
   try {
     const { raw } = await aiComplete({
       groqModel: MODEL,
@@ -360,11 +387,17 @@ async function handleExpandRelated(word: string, partOfSpeech: string, premium: 
       temperature: 0.3,
       reasoningEffort: "high",
       systemPrompt: EXPAND_SYSTEM_PROMPT,
-      userPrompt: buildRelatedExpandPrompt(word, partOfSpeech),
+      userPrompt: buildRelatedExpandPrompt(word, partOfSpeech, mode, withLemma),
       isPremium: premium,
     });
-    const parsed = JSON.parse(raw) as { related?: unknown; entries?: unknown };
-    return NextResponse.json({ entries: parseExpandEntries(parsed, word) });
+    const parsed = JSON.parse(raw) as { entries?: unknown; valid?: unknown; reason?: unknown; lemma?: unknown };
+    if (withLemma && parsed.valid !== true) {
+      return NextResponse.json({ valid: false, reason: String(parsed.reason ?? "Không nhận diện được đây là từ tiếng Anh hợp lệ."), entries: [] });
+    }
+    const mainWord = withLemma ? String(parsed.lemma ?? "").trim() || word : word;
+    const mainKey = normalizeWordKey(mainWord);
+    const entries = parseExpandEntries(parsed, mainWord).filter((e) => !mode || (normalizeWordKey(e.word) === mainKey) === (mode === "main"));
+    return NextResponse.json(withLemma ? { valid: true, lemma: mainWord, entries } : { entries });
   } catch (e) {
     if (e instanceof PremiumRequiredError) return premiumRequiredResponse();
     logError("POST english/gloss expandRelated", e);
@@ -385,12 +418,16 @@ const LEMMATIZE_MAX_TOKENS = 2048;
 const LEMMATIZE_SYSTEM_PROMPT =
   "Bạn là biên tập viên từ điển tiếng Anh, giỏi nhận diện từ/cụm từ có thật và dạng gốc (lemma) của chúng. Luôn trả lời bằng JSON hợp lệ.";
 
+const LEMMA_CHECK = `KIỂM TRA: đây có phải một từ/cụm từ tiếng Anh CÓ THẬT và có nghĩa rõ ràng không? Từ chối nếu đây là: một câu hoàn chỉnh (có chủ ngữ+động từ diễn đạt một ý trọn vẹn), văn bản vô nghĩa/gõ nhầm, ngôn ngữ khác không phải tiếng Anh, hoặc không phải từ/cụm từ thực sự tồn tại trong tiếng Anh. Nếu bị từ chối, trả về {"valid": false, "reason": "<lý do ngắn gọn bằng tiếng Việt>"} và DỪNG.`;
+
+const LEMMA_NORMALIZE = `chuẩn hoá về DẠNG GỐC trong từ điển (lemma) — ví dụ số nhiều -> số ít, động từ chia thì -> nguyên mẫu, so sánh hơn/nhất -> dạng gốc, cụm động từ chia thì -> dạng nguyên mẫu của cụm. Giữ nguyên nếu đã là dạng gốc. Giữ nguyên cách viết (Anh-Anh hay Anh-Mỹ) của văn bản gốc. Viết chữ thường, trừ khi là danh từ riêng/từ luôn viết hoa.`;
+
 function buildAiLemmatizePrompt(rawWord: string): string {
   return `Văn bản người dùng chọn để thêm vào từ điển cá nhân: "${rawWord}"
 
-1. KIỂM TRA: đây có phải một từ/cụm từ tiếng Anh CÓ THẬT và có nghĩa rõ ràng không? Từ chối nếu đây là: một câu hoàn chỉnh (có chủ ngữ+động từ diễn đạt một ý trọn vẹn), văn bản vô nghĩa/gõ nhầm, ngôn ngữ khác không phải tiếng Anh, hoặc không phải từ/cụm từ thực sự tồn tại trong tiếng Anh. Nếu bị từ chối, trả về {"valid": false, "reason": "<lý do ngắn gọn bằng tiếng Việt>"} và DỪNG.
+1. ${LEMMA_CHECK}
 
-2. Nếu hợp lệ: chuẩn hoá về DẠNG GỐC trong từ điển (lemma) — ví dụ số nhiều -> số ít, động từ chia thì -> nguyên mẫu, so sánh hơn/nhất -> dạng gốc, cụm động từ chia thì -> dạng nguyên mẫu của cụm. Giữ nguyên nếu đã là dạng gốc. Giữ nguyên cách viết (Anh-Anh hay Anh-Mỹ) của văn bản gốc. Viết chữ thường, trừ khi là danh từ riêng/từ luôn viết hoa.
+2. Nếu hợp lệ: ${LEMMA_NORMALIZE}
 
 3. Nếu lemma có cách viết khác (Anh-Anh/Anh-Mỹ, vd "odour" -> "odor", "pedestrianise" -> "pedestrianize"), ghi cách viết đó vào "altSpelling" (cùng dạng gốc, chữ thường). Để trống nếu không có.
 
