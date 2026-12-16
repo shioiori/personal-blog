@@ -17,6 +17,8 @@ import type {
 } from '@/src/declaration/study4'
 import { SKILLS, computeStats } from './study4-sheets'
 import { Study4BandCard } from './Study4BandCard'
+import { Study4Filters } from './Study4Filters'
+import { DEFAULT_CHART_FILTER, scopeBandRows } from './study4-band'
 
 const ROW_HEIGHT = 28
 
@@ -97,10 +99,29 @@ export function Study4Charts({
 }) {
   const t = useTranslations('English.Study4')
   const [skill, setSkill] = useState(initialSkill)
-  const stats = useMemo(
-    () => computeStats(skill, data, data.wrong, t('mistakes.unclassified')),
-    [skill, data]
-  )
+  const [filter, setFilter] = useState(DEFAULT_CHART_FILTER)
+  const { rows, testCount, stats } = useMemo(() => {
+    const attempts = data.attempts.filter((a) => a.skill === skill)
+    const rows = scopeBandRows(skill, attempts, data.partScores, filter)
+    const counted = rows.filter((r) => r.counted)
+    const scope = new Set(counted.flatMap((r) => r.attempts.map((a) => a.id)))
+    return {
+      rows,
+      testCount: filter.practice
+        ? counted.length
+        : scopeBandRows(skill, attempts, data.partScores, {
+            ...filter,
+            practice: true
+          }).filter((r) => r.counted).length,
+      stats: computeStats(
+        skill,
+        data,
+        data.wrong,
+        t('mistakes.unclassified'),
+        scope
+      )
+    }
+  }, [skill, data, filter])
   const partLabel = skill === 'reading' ? 'passageLabel' : 'partLabel'
   const mistakes = stats.mistakes.filter((m) => m.count > 0)
   const partConfig = {
@@ -118,11 +139,13 @@ export function Study4Charts({
           ))}
         </TabsList>
       </Tabs>
+      <Study4Filters value={filter} onChange={setFilter} />
       <div className="grid gap-4 lg:grid-cols-2">
         <Study4BandCard
+          key={`${skill}-${JSON.stringify(filter)}`}
           skill={skill}
-          attempts={stats.attempts}
-          partScores={data.partScores}
+          rows={rows}
+          testCount={testCount}
           onDeleteAttempt={onDeleteAttempt}
         />
         <ChartCard title={t('stats.byType')}>

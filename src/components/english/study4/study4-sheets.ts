@@ -212,9 +212,10 @@ export function computeStats(
   data: Pick<Study4Overview, "attempts" | "typeStats" | "mistakeTypes">,
   wrong: Study4WrongAnswer[],
   unclassifiedLabel: string,
+  scope?: Set<number>,
 ) {
   const attempts = data.attempts
-    .filter((a) => a.skill === skill)
+    .filter((a) => a.skill === skill && (!scope || scope.has(a.id)))
     .sort((a, b) => attemptDate(a).localeCompare(attemptDate(b)) || a.id - b.id);
   const ids = new Set(attempts.map((a) => a.id));
   const typedIds = new Set(attempts.filter((a) => !a.manual).map((a) => a.id));

@@ -5,92 +5,39 @@ import { useTranslations } from 'next-intl'
 import { CartesianGrid, Line, LineChart, XAxis, YAxis } from 'recharts'
 import { ChevronLeft, ChevronRight, Trash2 } from 'lucide-react'
 import { Button } from '@/src/components/ui/Button'
-import { Checkbox } from '@/src/components/ui/Checkbox'
 import {
   ChartContainer,
   ChartTooltip,
   ChartTooltipContent,
   type ChartConfig
 } from '@/src/components/ui/Chart'
-import type {
-  Study4Attempt,
-  Study4PartScore,
-  Study4Skill
-} from '@/src/declaration/study4'
+import type { Study4Attempt, Study4Skill } from '@/src/declaration/study4'
 import { shortKind } from './study4-sheets'
-import { buildBandRows, roundIeltsBand, type BandRow } from './study4-band'
+import { roundIeltsBand, type BandRow } from './study4-band'
 
-const RANGES = ['all', 7, 30, 90] as const
-const RECENT = [5, 10, 20, 50, 'all'] as const
 const PAGE_SIZE = 5
-const DAY = 24 * 60 * 60 * 1000
 const MINUTES_PER_TEST: Record<Study4Skill, number> = {
   reading: 60,
   listening: 40
 }
 
-function Segmented<T extends string | number>({
-  options,
-  value,
-  onChange,
-  label
-}: {
-  options: readonly T[]
-  value: T
-  onChange: (value: T) => void
-  label: (value: T) => string
-}) {
-  return (
-    <div className="inline-flex rounded-md border p-0.5">
-      {options.map((o) => (
-        <button
-          key={o}
-          type="button"
-          onClick={() => onChange(o)}
-          className={`rounded px-2 py-0.5 text-xs ${o === value ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted'}`}
-        >
-          {label(o)}
-        </button>
-      ))}
-    </div>
-  )
-}
-
 export function Study4BandCard({
   skill,
-  attempts,
-  partScores,
+  rows: filtered,
+  testCount,
   onDeleteAttempt
 }: {
   skill: Study4Skill
-  attempts: Study4Attempt[]
-  partScores: Study4PartScore[]
+  rows: BandRow[]
+  testCount: number
   onDeleteAttempt: (attempt: Study4Attempt) => void
 }) {
   const t = useTranslations('English.Study4')
-  const [range, setRange] = useState<(typeof RANGES)[number]>('all')
-  const [recent, setRecent] = useState<(typeof RECENT)[number]>('all')
   const [page, setPage] = useState(0)
-  const [practice, setPractice] = useState(false)
-  const [retakes, setRetakes] = useState(true)
 
-  const since =
-    range === 'all'
-      ? ''
-      : new Date(Date.now() - range * DAY).toISOString().slice(0, 10)
-  const applyFilters = (rows: BandRow[]) => {
-    const inScope = rows.filter((r) => r.date >= since)
-    return recent === 'all' ? inScope : inScope.slice(-recent)
-  }
-  const filtered = applyFilters(
-    buildBandRows(skill, attempts, partScores, { practice, retakes })
-  )
   const charted = filtered.filter((r) => r.counted && r.band != null)
   const bands = charted.map((r) => r.band!)
   const formatBand = (v: number | null) => (v == null ? '—' : v.toFixed(1))
-  const testCount = applyFilters(
-    buildBandRows(skill, attempts, partScores, { practice: true, retakes })
-  ).filter((r) => r.counted).length
   const tiles = [
     [
       'avg',
@@ -126,51 +73,9 @@ export function Study4BandCard({
     band: { label: t('stats.band'), color: 'hsl(var(--primary))' }
   } satisfies ChartConfig
 
-  const change =
-    <T,>(set: (v: T) => void) =>
-    (v: T) => {
-      set(v)
-      setPage(0)
-    }
-
   return (
     <div className="rounded-md border p-4">
       <p className="mb-3 text-sm font-semibold">{t('stats.bandChart')}</p>
-      <div className="mb-3 flex flex-wrap gap-2">
-        <Segmented
-          options={RANGES}
-          value={range}
-          onChange={change(setRange)}
-          label={(v) =>
-            v === 'all' ? t('band.all') : t('band.days', { n: v })
-          }
-        />
-        <Segmented
-          options={RECENT}
-          value={recent}
-          onChange={change(setRecent)}
-          label={(v) =>
-            v === 'all' ? t('band.allTests') : t('band.recent', { n: v })
-          }
-        />
-        {(
-          [
-            ['practice', practice, setPractice],
-            ['retakes', retakes, setRetakes]
-          ] as const
-        ).map(([key, checked, set]) => (
-          <label
-            key={key}
-            className="flex cursor-pointer items-center gap-1.5 text-xs"
-          >
-            <Checkbox
-              checked={checked}
-              onCheckedChange={(v) => change(set)(v === true)}
-            />
-            {t(`band.${key}`)}
-          </label>
-        ))}
-      </div>
 
       <div className="mb-3 grid grid-cols-3 gap-2">
         {tiles.map(([key, value]) => (

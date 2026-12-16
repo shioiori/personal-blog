@@ -7,6 +7,19 @@ const BAND_TABLE: Record<Study4Skill, [number, number][]> = {
 };
 
 const PART_COUNT: Record<Study4Skill, number> = { reading: 3, listening: 4 };
+const DAY = 24 * 60 * 60 * 1000;
+
+export const RANGES = ["all", 7, 30, 90] as const;
+export const RECENT = [5, 10, 20, 50, "all"] as const;
+
+export interface Study4ChartFilter {
+  range: (typeof RANGES)[number];
+  recent: (typeof RECENT)[number];
+  practice: boolean;
+  retakes: boolean;
+}
+
+export const DEFAULT_CHART_FILTER: Study4ChartFilter = { range: "all", recent: "all", practice: false, retakes: true };
 
 export function bandFromScore(skill: Study4Skill, correct: number, total: number): number | null {
   if (!total) return null;
@@ -28,6 +41,7 @@ export interface BandRow {
   counted: boolean;
   combinedParts: number[] | null;
   attempt: Study4Attempt | null;
+  attempts: Study4Attempt[];
 }
 
 interface PartUnit {
@@ -69,6 +83,7 @@ function combineTest(skill: Study4Skill, practices: Study4Attempt[], scores: Map
       counted: true,
       combinedParts: parts,
       attempt: null,
+      attempts: [...new Set(units.map((u) => u.attempt))],
     };
   });
 }
@@ -94,6 +109,7 @@ export function buildBandRows(
     counted: false,
     combinedParts: null,
     attempt: a,
+    attempts: [a],
   }));
 
   const byTest = new Map<string, BandRow[]>();
@@ -118,4 +134,14 @@ export function buildBandRows(
   });
 
   return [...real, ...combined].sort((a, b) => a.date.localeCompare(b.date) || a.key.localeCompare(b.key));
+}
+
+export function scopeBandRows(skill: Study4Skill, attempts: Study4Attempt[], partScores: Study4PartScore[], filter: Study4ChartFilter): BandRow[] {
+  const since = filter.range === "all" ? "" : new Date(Date.now() - filter.range * DAY).toISOString().slice(0, 10);
+  const dated = buildBandRows(skill, attempts, partScores, filter).filter((r) => r.date >= since);
+  if (filter.recent === "all") return dated;
+  const kept = dated.filter((r) => r.counted).slice(-filter.recent);
+  const keys = new Set(kept.map((r) => r.key));
+  const from = kept[0]?.date ?? "";
+  return dated.filter((r) => (r.counted ? keys.has(r.key) : r.date >= from));
 }
