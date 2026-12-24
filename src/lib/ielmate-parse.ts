@@ -54,7 +54,46 @@ export interface IelmateReview {
   listening?: Section | null;
 }
 
-export const ielmateReviewUrl = (attemptId: string) => `https://www.ielmate.com/vi/review/mock-test/${attemptId}`;
+interface IelmatePracticeReview {
+  attemptId: string;
+  testType: string;
+  testId?: number;
+  testTitle?: string;
+  band?: number | null;
+  totalQuestions?: number;
+  correctQuestions?: number;
+  timeTaken?: number;
+  createdAt?: string;
+  content?: Section["content"];
+  items?: Item[];
+  retake?: { mockTestId?: number } | null;
+}
+
+export type IelmateAnyReview = IelmateReview | IelmatePracticeReview;
+
+export const ielmateReviewUrl = (attemptId: string, kind: "mock-test" | "practice" = "mock-test") =>
+  `https://www.ielmate.com/vi/review/${kind}/${attemptId}`;
+
+const isPractice = (r: IelmateAnyReview): r is IelmatePracticeReview => typeof (r as IelmatePracticeReview).testType === "string";
+
+function fromPractice(r: IelmatePracticeReview): IelmateReview {
+  const skillType = r.testType.toLowerCase() === "listening" ? "listening" : "reading";
+  return {
+    attemptId: r.attemptId,
+    mockTestId: r.retake?.mockTestId ?? r.testId,
+    skillType,
+    overallBand: r.band ?? null,
+    totalTimeTaken: r.timeTaken,
+    createdAt: r.createdAt,
+    [skillType]: {
+      band: r.band ?? null,
+      rawCorrect: r.correctQuestions,
+      totalQuestions: r.totalQuestions,
+      content: { ...r.content, title: r.testTitle || r.content?.title },
+      items: r.items,
+    },
+  };
+}
 
 const plain = (html?: string | null) =>
   squash(
@@ -80,13 +119,15 @@ const QTYPE: Record<string, string> = {
   MULTIPLE_CHOICE_MANY: "Multiple Choice",
   MULTIPLE_CHOICE: "Multiple Choice",
   MULTIPLE_CHOICE_ONE: "Multiple Choice",
+  MATCHING_HEADING: "Matching Headings",
+  SINGLE_SELECTION: "Multiple Choice",
 };
 
 function qtypeOf(skill: Study4Skill, set: QuestionSet, q: Question) {
   const type = q.question_type ?? set.question_type ?? "";
   const fill = plain(set.description).match(/complete the (flow-?chart|notes?|summary|table|sentences?|form)/i)?.[1];
   const name =
-    type === "TRUE_FALSE"
+    type === "TRUE_FALSE" || (type === "SINGLE_SELECTION" && /"(TRUE|YES)"/.test(JSON.stringify(set.options ?? "")))
       ? JSON.stringify(set.options ?? "").includes("YES")
         ? "Yes No Not Given"
         : "True False Not Given"
@@ -96,7 +137,9 @@ function qtypeOf(skill: Study4Skill, set: QuestionSet, q: Question) {
   return canonicalQtype(skill, name);
 }
 
-export function buildIelmateAttempt(r: IelmateReview): Study4ParsedAttempt {
+export function buildIelmateAttempt(review: IelmateAnyReview): Study4ParsedAttempt {
+  const practice = isPractice(review);
+  const r = practice ? fromPractice(review) : review;
   const skill: Study4Skill = r.skillType === "listening" ? "listening" : "reading";
   const section = r[skill] ?? {};
   const items = new Map((section.items ?? []).map((i) => [i.questionId, i]));
@@ -139,7 +182,7 @@ export function buildIelmateAttempt(r: IelmateReview): Study4ParsedAttempt {
     resultId: null,
     testId: r.mockTestId ?? null,
     title: squash(section.content?.title ?? r.attemptId),
-    url: ielmateReviewUrl(r.attemptId),
+    url: ielmateReviewUrl(r.attemptId, practice ? "practice" : "mock-test"),
     skill,
     score: section.rawCorrect ?? questions.filter((q) => q.isCorrect).length,
     total: section.totalQuestions ?? questions.length,

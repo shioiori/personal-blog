@@ -23,7 +23,7 @@
     },
     en: {
       wrongSite: "Click the bookmarklet while on study4.com or an ielmate result page.",
-      ielmateOpen: "Open an ielmate mock test review page, then click again.",
+      ielmateOpen: "Open an ielmate test review page, then click again.",
       ielmateLogin: "You're not signed in to ielmate.",
       running: "The bookmarklet is already running, wait for it to finish.",
       loading: "Loading your attempts… (page {page}/{last})",
@@ -109,7 +109,7 @@
   }
 
   async function importIelmate() {
-    const id = location.pathname.match(/\/review\/mock-test\/([0-9a-f-]{36})/);
+    const id = location.pathname.match(/\/review\/(mock-test|practice)\/([0-9a-f-]{36})/);
     if (!id) return finish(TEXT.ielmateOpen);
     const auth = await fetch("/_backend/api/auth/refresh-token", {
       method: "POST",
@@ -118,7 +118,7 @@
     }).then((r) => r.json()).catch(() => ({}));
     const jwt = auth.data && auth.data.token;
     if (!jwt) throw new BridgeError("ielmateLogin");
-    const res = await fetch(`/_backend/api/mock-test/history/${id[1]}/review`, { headers: { authorization: `Bearer ${jwt}` } });
+    const res = await fetch(`/_backend/api/${id[1]}/history/${id[2]}/review`, { headers: { authorization: `Bearer ${jwt}` } });
     if (!res.ok) throw new Error(`ielmate ${res.status}`);
     const review = await res.json();
     report(await post("ielmate", { review: review.data ?? review }));
